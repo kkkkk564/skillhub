@@ -1,0 +1,324 @@
+package com.skillhub.app
+
+import android.content.Intent
+import android.os.Bundle
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
+import com.skillhub.app.net.Api
+import com.skillhub.app.net.ApiException
+import com.skillhub.app.net.Me
+import com.skillhub.app.net.obj
+import com.skillhub.app.net.s
+import com.skillhub.app.store.Session
+import com.skillhub.app.ui.BaseActivity
+import com.skillhub.app.ui.C
+import com.skillhub.app.ui.Ico
+import com.skillhub.app.ui.avatar
+import com.skillhub.app.ui.dp
+import com.skillhub.app.ui.hrow
+import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.roundBg
+import com.skillhub.app.ui.roundBtn
+import com.skillhub.app.ui.tv
+import com.skillhub.app.ui.vcol
+import com.skillhub.app.util.Time
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import com.skillhub.app.ui.Dlg
+
+class SettingsActivity : BaseActivity() {
+
+    private lateinit var body: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = FrameLayout(this).apply { setBackgroundColor(C.bg) }
+        val sv = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        body = vcol().apply { setPadding(dp(20), dp(12), dp(20), dp(40)) }
+
+        val bar = hrow()
+        bar.addView(roundBtn(Ico.BACK, 40, 18) { finish() })
+        bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        body.addView(bar, lp(-1, -2))
+        body.addView(tv("设置", 30f, C.text, bold = true).apply {
+            layoutParams = lp(-2, -2).also { it.topMargin = dp(14) }
+        })
+
+        sv.addView(body)
+        root.addView(sv, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+
+        render()
+        refreshMe()
+    }
+
+    private fun refreshMe() {
+        if (!Session.loggedIn) return
+        lifecycleScope.launch {
+            try {
+                Session.saveMe(Me.from(Api.get("/users/me")))
+                render()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun render() {
+        body.removeAllViews()
+        val bar = hrow()
+        bar.addView(roundBtn(Ico.BACK, 40, 18) { finish() })
+        body.addView(bar, lp(-1, -2))
+        body.addView(tv("设置", 30f, C.text, bold = true).apply {
+            layoutParams = lp(-2, -2).also { it.topMargin = dp(14) }
+        })
+
+        val me = Session.me
+        if (me != null) {
+            val card = card()
+            val row = hrow().apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+            row.addView(avatar(me.nickname, me.avatarColor, 44))
+            val col = vcol().apply { setPadding(dp(12), 0, 0, 0) }
+            col.addView(tv(me.nickname, 16f, C.text, bold = true))
+            col.addView(tv(me.email, 12f, C.text3).also {
+                it.layoutParams = lp(-2, -2).also { p -> p.topMargin = dp(4) }
+            })
+            row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(roundBtn(Ico.EDIT, 34, 16, C.soft, C.text2) { editNickname() })
+            card.addView(row)
+            body.addView(card, lp(-1, -2).also { it.topMargin = dp(16) })
+
+            val nickCard = card()
+            nickCard.addView(rowItem("昵称", me.nickname) { editNickname() })
+            nickCard.addView(divider())
+            nickCard.addView(
+                rowItem(
+                    "修改密码",
+                    if (me.hasPassword) "已设置" else "还没设置",
+                ) { changePassword() }
+            )
+            body.addView(nickCard, lp(-1, -2).also { it.topMargin = dp(12) })
+        }
+
+        val serverCard = card()
+        val sHead = vcol().apply { setPadding(dp(16), dp(14), dp(16), dp(6)) }
+        sHead.addView(tv("后端地址", 14.5f, C.text, bold = true))
+        sHead.addView(tv("USB 调试时用 adb reverse tcp:8080 tcp:8080，就能填 127.0.0.1", 11.5f, C.text3).also {
+            it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(4) }
+            it.setLineSpacing(dp(3).toFloat(), 1f)
+        })
+        serverCard.addView(sHead)
+        val sRow = hrow().apply { setPadding(dp(16), dp(6), dp(16), dp(14)) }
+        val urls = EditText(this).apply {
+            setText(Session.baseUrl)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextColor(C.text)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = roundBg(C.bg, 12)
+            isSingleLine = true
+            includeFontPadding = false
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
+        }
+        sRow.addView(urls, LinearLayout.LayoutParams(0, dp(44), 1f))
+        sRow.addView(tv("保存", 13f, C.white, bold = true).apply {
+            gravity = Gravity.CENTER
+            background = roundBg(C.primary, 12)
+            isClickable = true
+            setOnClickListener {
+                val v = urls.text.toString().trim()
+                if (!v.startsWith("http")) { toast("地址要以 http:// 开头"); return@setOnClickListener }
+                Session.baseUrl = v
+                toast("已保存，重新进入页面生效")
+            }
+        }, lp(dp(64), dp(44)).also { it.leftMargin = dp(10) })
+        serverCard.addView(sRow)
+        body.addView(serverCard, lp(-1, -2).also { it.topMargin = dp(12) })
+
+        if (Session.isAdmin) {
+            val adminCard = card()
+            adminCard.addView(
+                rowItem("管理端", "审核与举报处理", C.primary) {
+                    startActivity(Intent(this, AdminActivity::class.java))
+                },
+                lp(-1, dp(54))
+            )
+            body.addView(adminCard, lp(-1, -2).also { it.topMargin = dp(12) })
+        }
+
+        if (Session.loggedIn) {
+            body.addView(tv("退出登录", 15f, C.danger, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = roundBg(C.dangerSoft, 14)
+                isClickable = true
+                setOnClickListener { logout() }
+            }, lp(-1, dp(50)).also { it.topMargin = dp(20) })
+        } else {
+            body.addView(tv("去登录", 15f, C.white, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = roundBg(C.primary, 25)
+                isClickable = true
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, LoginActivity::class.java)) }
+            }, lp(-1, dp(50)).also { it.topMargin = dp(20) })
+        }
+
+        body.addView(tv("SkillHub Android v1.0.0", 11.5f, C.text3).apply {
+            gravity = Gravity.CENTER
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(18) }
+        })
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = roundBg(C.card, 18)
+        elevation = 0f
+    }
+
+    private fun divider(): View = View(this).apply {
+        layoutParams = lp(-1, dp(1)).also { it.leftMargin = dp(16); it.rightMargin = dp(16) }
+        setBackgroundColor(C.line)
+    }
+
+    private fun rowItem(label: String, value: String, color: Int = C.text3, onTap: () -> Unit): LinearLayout {
+        val row = hrow().apply {
+            setPadding(dp(16), 0, dp(16), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = lp(-1, dp(54))
+            isClickable = true
+            setOnClickListener { onTap() }
+        }
+        row.addView(tv(label, 14.5f, C.text, bold = true))
+        row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        row.addView(tv(value, 13f, color))
+        row.addView(com.skillhub.app.ui.IconView(this, Ico.BACK, 16, C.text3).apply {
+            rotation = 180f
+            layoutParams = lp(dp(16), dp(16)).also { it.leftMargin = dp(6) }
+        })
+        return row
+    }
+
+    // ---------------------------------------------------------------- 动作
+
+    private fun editNickname() {
+        val me = Session.me ?: return
+        if (me.canRenameAt != null) {
+            val d = Time.parse(me.canRenameAt)
+            if (d != null && d.time > System.currentTimeMillis()) {
+                toast("改名冷却中，可用时间 " + Time.date(me.canRenameAt))
+                return
+            }
+        }
+        val et = EditText(this).apply {
+            setText(me.nickname)
+            setSelection(me.nickname.length)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundBg(C.soft, 12)
+        }
+        val wrap = LinearLayout(this).apply {
+            setPadding(dp(20), dp(6), dp(20), dp(4))
+            addView(et, lp(-1, dp(48)))
+        }
+        Dlg.builder(this)
+            .setTitle("修改昵称")
+            .setView(wrap)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存") { _, _ ->
+                val nick = et.text.toString().trim()
+                if (nick.isEmpty()) { toast("昵称不能为空"); return@setPositiveButton }
+                lifecycleScope.launch {
+                    try {
+                        Session.saveMe(Me.from(Api.patch("/users/me", JSONObject().put("nickname", nick))))
+                        toast("已修改")
+                        render()
+                    } catch (e: ApiException) {
+                        if (e.code == "NICKNAME_COOLDOWN") {
+                            val at = e.details?.optString("canRenameAt").orEmpty()
+                            toast("改名太频繁，可用时间 " + Time.date(at))
+                        } else {
+                            onApiError(e)
+                        }
+                    } catch (e: Throwable) {
+                        onApiError(e)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun changePassword() {
+        val me = Session.me ?: return
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(6), dp(20), dp(4))
+        }
+        val oldEt = EditText(this).apply {
+            hint = "当前密码"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundBg(C.soft, 12)
+            visibility = if (me.hasPassword) View.VISIBLE else View.GONE
+        }
+        val newEt = EditText(this).apply {
+            hint = if (me.hasPassword) "新密码，至少 8 位" else "设置密码，至少 8 位"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundBg(C.soft, 12)
+        }
+        col.addView(oldEt, lp(-1, dp(48)))
+        col.addView(newEt, lp(-1, dp(48)).also { it.topMargin = dp(9) })
+        Dlg.builder(this)
+            .setTitle(if (me.hasPassword) "修改密码" else "设置密码")
+            .setView(col)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("确定") { _, _ ->
+                val np = newEt.text.toString()
+                if (np.length < 8) { toast("新密码至少 8 位"); return@setPositiveButton }
+                lifecycleScope.launch {
+                    try {
+                        val body = JSONObject().put("newPassword", np)
+                        if (me.hasPassword) body.put("oldPassword", oldEt.text.toString())
+                        Api.post("/auth/password", body)
+                        toast("密码已更新")
+                        refreshMe()
+                    } catch (e: Throwable) {
+                        onApiError(e)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun logout() {
+        Dlg.builder(this)
+            .setMessage("确定退出登录？")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("退出") { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        Api.post("/auth/logout")
+                    } catch (_: Throwable) {
+                    }
+                    Session.clear()
+                    toast("已退出")
+                    startActivity(Intent(this@SettingsActivity, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    })
+                    finish()
+                }
+            }
+            .show()
+    }
+}

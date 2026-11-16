@@ -1,0 +1,41 @@
+# ---------- 构建产物 ----------
+build/
+**/build/
+target/
+*.apk
+*.aab
+*.class
+*.dex
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---------- Gradle / IDE ----------
+.gradle/
+.gradle-cache/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---------- 本机环境（1.1GB，不入库） ----------
+android-env/gradle-home/
+android-env/gradle-8.14.3/
+android-env/dist/
+android-env/logs/
+android-env/user-home/
+
+# ---------- 本机配置 ----------
+local.properties
+*.keystore
+*.jks
+
+# ---------- 系统 / 临时 ----------
+.DS_Store
+Thumbs.db
+*.log
+docs/_seed.sql
+docs/shots/_*.png
+
+docs/shots/ui.txt
+docs/shots/ui.xml

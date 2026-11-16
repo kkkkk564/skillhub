@@ -1,0 +1,52 @@
+package com.skillhub.web;
+
+import com.skillhub.auth.Auth;
+import com.skillhub.auth.CurrentUser;
+import com.skillhub.service.UserService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/users")
+public class UsersController {
+
+    private final UserService userService;
+
+    public UsersController(UserService userService) {
+        this.userService = userService;
+    }
+
+    /** 当前用户资料（唯一会返回 email 的接口之一）。 */
+    @GetMapping("/me")
+    public Dtos.Me me(@Auth CurrentUser me) {
+        return userService.me(me);
+    }
+
+    /** 修改昵称（30 天冷却）。 */
+    @PatchMapping("/me")
+    public Dtos.Me updateProfile(@Auth CurrentUser me, @Valid @RequestBody Requests.UpdateProfile body) {
+        return userService.updateNickname(me, body.nickname());
+    }
+
+    /** 我发布的技能；status 可选：pending / published / taken_down / rejected。 */
+    @GetMapping("/me/skills")
+    public PageDto<Dtos.SkillSummary> mySkills(@Auth CurrentUser me,
+                                              @RequestParam(required = false) String status,
+                                              @RequestParam(defaultValue = "1") int page,
+                                              @RequestParam(defaultValue = "20") int pageSize) {
+        return userService.mySkills(me, status, page, pageSize);
+    }
+
+    /** 我收藏的技能。 */
+    @GetMapping("/me/favorites")
+    public PageDto<Dtos.SkillSummary> myFavorites(@Auth CurrentUser me,
+                                                 @RequestParam(defaultValue = "1") int page,
+                                                 @RequestParam(defaultValue = "20") int pageSize) {
+        return userService.myFavorites(me, page, pageSize);
+    }
+}

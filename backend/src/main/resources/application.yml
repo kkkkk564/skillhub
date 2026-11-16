@@ -1,0 +1,59 @@
+server:
+  port: ${PORT:8000}
+  shutdown: graceful
+
+spring:
+  application:
+    name: skillhub-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/skillhub?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
+    username: ${DB_USER:skillhub}
+    password: ${DB_PASSWORD:skillhub2026}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: skillhub-mysql
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+      max-lifetime: 1800000
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:schema.sql
+      continue-on-error: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: always
+  mvc:
+    problemdetails:
+      enabled: false
+
+app:
+  dev-mode: ${DEV_MODE:true}
+  token-ttl-days: ${TOKEN_TTL_DAYS:30}
+  code-ttl-minutes: ${CODE_TTL_MINUTES:10}
+  code-interval-seconds: ${CODE_INTERVAL_SECONDS:60}
+  code-daily-limit: ${CODE_DAILY_LIMIT:10}
+  code-max-attempts: ${CODE_MAX_ATTEMPTS:5}
+  password-max-fails: ${PASSWORD_MAX_FAILS:5}
+  password-lock-minutes: ${PASSWORD_LOCK_MINUTES:15}
+  nickname-cooldown-days: ${NICKNAME_COOLDOWN_DAYS:30}
+  trusted-author-threshold: ${TRUSTED_AUTHOR_THRESHOLD:3}
+  code-pepper: ${CODE_PEPPER:skillhub-dev-pepper}
+  cors-origins: ${CORS_ORIGINS:*}
+  smtp:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:465}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    ssl: ${SMTP_SSL:true}
+  seed:
+    enabled: ${SEED_ENABLED:false}
+
+logging:
+  level:
+    root: INFO
+    com.skillhub: INFO
