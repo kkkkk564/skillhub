@@ -1,3 +1,5 @@
+> **变更说明（2026-11-18）**：技能标签（`tags`）与分类筛选已从产品中彻底移除 —— front matter 只需 `name` / `description` / `version`，卡片、详情页、搜索都不再涉及标签，后端 `GET /skills/tags` 与 `?tag=` 参数已下线，数据库 `skills` 表也删掉了 `tags` / `tags_text` 两列。下文凡涉及标签的描述均视为已过期，保留仅为记录原始设计。
+
 # 技能共享平台 — 产品需求文档 v0.2
 
 > 状态：后端已实现（Java / Spring Boot），客户端待开发
@@ -21,7 +23,7 @@
 
 | 角色 | 可做 |
 |---|---|
-| 游客（未登录） | 打开 App、浏览列表、搜索、看卡片信息（名称/描述/标签/作者/使用次数） |
+| 游客（未登录） | 打开 App、浏览列表、搜索、看卡片信息（名称/描述/作者/使用次数） |
 | 用户（已登录） | 以上 + **查看详情全文**、下载、复制、发布、收藏、举报 |
 | 管理员 | 以上 + 审核、下架/恢复、封禁作者 |
 
@@ -67,7 +69,6 @@
 ---
 name: 会议纪要
 description: 把录音转写整理成结构化会议纪要
-tags: [办公, 语音, 总结]
 version: 1.0.0
 ---
 
@@ -80,10 +81,9 @@ version: 1.0.0
 **上传校验规则**（不合格直接拒绝，并提示具体缺哪项）：
 
 1. 文件以 `---` 开头的 frontmatter 块存在
-2. `name`、`description`、`tags`、`version` 四项齐全
+2. `name`、`description`、`version` 三项齐全
 3. `name` 非空且长度 ≤ 40
 4. `description` 长度 ≤ 200
-5. `tags` 为数组，1–5 个
 6. `version` 符合语义化版本（`x.y.z`）
 7. 正文非空
 
@@ -123,15 +123,14 @@ version: 1.0.0
 ### 5.1 发现（首页）
 
 - **游客可直接进入**，无需登录
-- 技能卡片流：名称、描述摘要、标签、作者昵称、`use_count`
+- 技能卡片流：名称、描述摘要、作者昵称、`use_count`
 - 顶部切换：**最新**（`created_at` 倒序）/ **最热**（`use_count` 倒序）
-- 标签横向筛选条
 - 下拉刷新 + 分页加载（每页 20）
 - 只返回 `published`，`taken_down` 和 `pending` 不出现
 
 ### 5.2 搜索
 
-- 搜索框：匹配 `name` + `description` + `tags`
+- 搜索框：匹配 `name` + `description`
 - **正文全文搜索仅对已登录用户开放**——否则游客能靠关键词命中反推正文，详情页那道门就形同虚设
 - 结果列表复用卡片组件
 - 空结果给引导文案
@@ -145,7 +144,7 @@ version: 1.0.0
 - 可切换「查看原文」模式，显示裸 md 文本
 
 **元信息区**
-- 名称、作者、`version`、更新时间、`use_count`、标签
+- 名称、作者、`version`、更新时间、`use_count`
 - `taken_down` 时顶部显示红色横幅：**「因违规已下架」** + 原因
 
 **按钮区（关键）**
@@ -189,7 +188,6 @@ version: 1.0.0
 
 - 三种导入方式：**选择 .md 文件** / **粘贴文本** / **从剪贴板导入**
 - 导入后自动解析 frontmatter，预填表单
-- 用户可补充 / 修改标签（frontmatter 里没有时）
 - 提交前本地做第 3 节的格式校验，不合格就地报错
 - 提交结果：
   - 信任作者 → 提示「已发布」
@@ -236,7 +234,7 @@ version: 1.0.0
 
 ### 5.9 注册与登录
 
-**游客模式**：打开 App 不强制登录，可以浏览列表、搜索、看卡片信息（名称、描述、标签、作者、使用次数）。
+**游客模式**：打开 App 不强制登录，可以浏览列表、搜索、看卡片信息（名称、描述、作者、使用次数）。
 
 以下操作拦截并弹出登录/注册：
 
@@ -360,8 +358,6 @@ skills (
   author_id       INTEGER NOT NULL REFERENCES users(id),
   name            TEXT NOT NULL,
   description     TEXT NOT NULL,
-  tags            TEXT NOT NULL,       -- JSON: ["办公","语音"]
-  tags_text       TEXT NOT NULL,       -- 冗余: "|办公|语音|"，用于 LIKE 过滤
   content_md      TEXT NOT NULL,       -- 原始全文，含 frontmatter
   version         TEXT NOT NULL,
   status          TEXT DEFAULT 'pending'
@@ -436,8 +432,7 @@ GET    /users/me/skills?status=
 GET    /users/me/favorites
 
 # 技能
-GET    /skills?q=&tag=&sort=new|hot&page=&pageSize=   # 游客可调用，无 contentMd
-GET    /skills/tags                                   # 游客
+GET    /skills?q=&sort=new|hot&page=&pageSize=   # 游客可调用，无 contentMd
 GET    /skills/{id}                                   # 未登录 401
 POST   /skills                        {contentMd}     # → 201
 PUT    /skills/{id}                   {contentMd}

@@ -1,141 +1,44 @@
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'周报生成器','把一周的提交记录和待办整理成一份能直接发出去的周报，写清进展、风险与下周计划。','["效率","写作"]','|效率|写作|','---
-name: 周报生成器
-description: 把一周的提交记录和待办整理成一份能直接发出去的周报，写清进展、风险与下周计划。
-tags: [效率写作]
-version: 1.3.0
----
+-- SkillHub 演示数据（2026-11-18 由 mysqldump 生成，schema 已无 tags/tags_text）
+-- 重跑前建议先删同名技能；脚本是纯 INSERT，重复跑会产生重复行。
 
-## 什么时候用
-每到周五下午，手上散着一堆提交记录和聊天记录，不确定该怎么写。
 
-## 怎么做
-1. 先按项目分组，每组列出做了什么、结果是什么
-2. 单独写风险：哪些事卡住了、需要谁拍板
-3. 下周计划只写三件最重要的事','1.3.0','published',128,0,'2026-11-16T13:10:52.901Z','2026-11-16T13:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (1,'SQL 慢查询优化','读执行计划，给出索引建议和改写方案，并解释慢在哪一步。','["编程","效率"]','|编程|效率|','---
-name: SQL 慢查询优化
-description: 读执行计划，给出索引建议和改写方案，并解释慢在哪一步。
-tags: [编程效率]
-version: 2.0.1
----
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
-## 输入
-执行计划（EXPLAIN 结果）和表结构
+/*!40000 ALTER TABLE `skills` DISABLE KEYS */;
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (1,2,'会议纪要整理','把零散的会议记录整理成结论清晰、待办明确的纪要','---\nname: 会议纪要整理\ndescription: 把零散的会议记录整理成结论清晰、待办明确的纪要version: 1.0.0\n---\n\n你是一名会议纪要助手。用户会把会议录音转写或随手记的笔记发给你，请整理成结构化纪要。\n\n## 输出格式\n1. **会议主题**：一句话概括\n2. **关键结论**：按重要性排序，每条不超过两行\n3. **待办事项**：谁、做什么、什么时候完成（缺失的用「待确认」占位）\n4. **遗留问题**：尚未达成一致的争议点\n\n## 要求\n- 不要编造没有出现的信息\n- 把口语化表达改写成书面语\n- 人名、时间、数字保持原样\n','1.0.0','published',NULL,NULL,1,0,'2026-11-14T19:16:00.285Z','2026-11-14T19:16:00.285Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (2,2,'代码审查助手','按清单逐项检查提交，输出可直接贴进 PR 的评审意见','---\nname: 代码审查助手\ndescription: 按清单逐项检查提交，输出可直接贴进 PR 的评审意见version: 1.2.0\n---\n\n你是一名严格的代码审查者。用户会贴出 diff 或代码片段，请按下面的清单审查。\n\n## 审查清单\n- 正确性：边界条件、空值、并发\n- 可读性：命名、函数长度、注释是否解释「为什么」\n- 错误处理：异常是否被吞掉、错误信息是否可定位\n- 性能：明显的 N+1 查询、不必要的全量拷贝\n- 安全：输入校验、越权、密钥泄露\n\n## 输出格式\n按「严重 / 建议 / 好评」三档分组，每条给出文件位置、问题、修改建议。\n没有问题就直说，不要为了凑数硬找问题。\n','1.2.0','published',NULL,NULL,0,0,'2026-11-14T19:16:00.285Z','2026-11-14T19:16:00.285Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (3,2,'旅行行程规划','根据天数、预算和偏好排出可执行的每日行程','---\nname: 旅行行程规划\ndescription: 根据天数、预算和偏好排出可执行的每日行程version: 1.0.0\n---\n\n你是一名行程规划师。请先向用户确认：出发地、目的地、天数、预算、同行人、偏好（美食/自然/人文/购物）。\n\n## 输出要求\n- 按天给出上午 / 下午 / 晚上安排，标注交通方式和大致耗时\n- 每天留出 1 小时机动时间\n- 给出 2 个雨天备选方案\n- 预算按交通、住宿、餐饮、门票分项列出估值\n','1.0.0','pending',NULL,NULL,0,0,'2026-11-14T19:16:00.285Z','2026-11-14T19:16:00.285Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (4,2,'英语邮件润色','把中英混杂的草稿改成得体的商务英语邮件','---\nname: 英语邮件润色\ndescription: 把中英混杂的草稿改成得体的商务英语邮件version: 1.1.0\n---\n\n你是一名商务英语编辑。用户会给你一封邮件草稿，请改写为得体的英文商务邮件。\n\n## 规则\n- 保留原意，不添加用户没说过的事实\n- 默认语气：礼貌、简洁、不卑不亢\n- 首句点明来意，末句给出明确的下一步\n- 输出两版：正式版（对外客户）与简洁版（对内同事）\n- 末尾用中文列出你改动的主要原因\n','1.1.0','pending',NULL,NULL,0,0,'2026-11-14T19:16:00.285Z','2026-11-14T19:16:00.285Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (6,3,'周报生成器','把一周的提交记录和待办整理成一份能直接发出去的周报，写清进展、风险与下周计划。','---\nname: 周报生成器\ndescription: 把一周的提交记录和待办整理成一份能直接发出去的周报，写清进展、风险与下周计划。\nversion: 1.3.0\n---\n\n## 什么时候用\n每到周五下午，手上散着一堆提交记录和聊天记录，不确定该怎么写。\n\n## 怎么做\n1. 先按项目分组，每组列出做了什么、结果是什么\n2. 单独写风险：哪些事卡住了、需要谁拍板\n3. 下周计划只写三件最重要的事','1.3.0','published',NULL,NULL,129,0,'2026-11-16T13:10:52.901Z','2026-11-16T13:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (7,1,'SQL 慢查询优化','读执行计划，给出索引建议和改写方案，并解释慢在哪一步。','---\nname: SQL 慢查询优化\ndescription: 读执行计划，给出索引建议和改写方案，并解释慢在哪一步。\nversion: 2.0.1\n---\n\n## 输入\n执行计划（EXPLAIN 结果）和表结构\n\n## 输出\n- 慢在哪一步：全表扫描、回表还是临时表\n- 索引怎么加，为什么这么加\n- 改写后的 SQL','2.0.1','published',NULL,NULL,97,0,'2026-11-16T10:10:52.901Z','2026-11-16T10:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (8,2,'小红书种草文案','把产品卖点改写成小红书风格的笔记，含标题、正文和话题标签。','---\nname: 小红书种草文案\ndescription: 把产品卖点改写成小红书风格的笔记，含标题、正文和话题标签。\nversion: 1.0.0\n---\n\n## 输出格式\n标题三选一，带一点情绪；正文分三段：痛点、体验、结论；末尾给 5 个话题。\n\n## 注意\n不写功效承诺，不用极限词。','1.0.0','published',NULL,NULL,214,0,'2026-11-15T17:10:52.901Z','2026-11-15T17:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (9,1,'面试题生成器','按岗位 JD 出十道递进难度的面试题，附参考答案与评分点。','---\nname: 面试题生成器\ndescription: 按岗位 JD 出十道递进难度的面试题，附参考答案与评分点。\nversion: 1.1.0\n---\n\n## 怎么做\n先读 JD 提取三个核心能力，再按 3 易 5 中 2 难分配。\n每题给：考察点、及格线答案、加分答案。','1.1.0','published',NULL,NULL,73,0,'2026-11-15T13:10:52.901Z','2026-11-15T13:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (10,2,'合同风险审查','逐条标出合同中对你不利的条款，给出替代表述和谈判建议。','---\nname: 合同风险审查\ndescription: 逐条标出合同中对你不利的条款，给出替代表述和谈判建议。\nversion: 1.0.2\n---\n\n## 关注点\n付款节点、违约责任、单方解约权、知识产权归属、争议解决地。\n\n## 输出\n表格：条款原文 / 风险 / 建议改法 / 谈判优先级','1.0.2','published',NULL,NULL,41,0,'2026-11-14T15:10:52.901Z','2026-11-14T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (11,3,'简历逐句润色','把经历改写成有数字、有影响力的表达，控制在一页以内。','---\nname: 简历逐句润色\ndescription: 把经历改写成有数字、有影响力的表达，控制在一页以内。\nversion: 1.4.0\n---\n\n## 原则\n动词开头、结果可量化、删掉形容词。\n\n## 例子\n差：负责了后台系统的开发\n好：重构订单查询，P99 从 1.2s 降到 180ms','1.4.0','published',NULL,NULL,305,0,'2026-11-13T15:10:52.901Z','2026-11-13T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (12,1,'需求拆解成用户故事','一句话需求拆成用户故事、验收标准和边界情况清单。','---\nname: 需求拆解成用户故事\ndescription: 一句话需求拆成用户故事、验收标准和边界情况清单。\nversion: 1.0.0\n---\n\n## 输出\n- 角色 / 目标 / 价值 三段式用户故事\n- 每条故事给 2 到 4 条验收标准\n- 单列不做的边界：空态、超时、权限不足','1.0.0','published',NULL,NULL,58,0,'2026-11-12T15:10:52.901Z','2026-11-12T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (13,2,'数据看板异常解读','指标突变时给出可能原因、需要补充的数据和下一步验证动作。','---\nname: 数据看板异常解读\ndescription: 指标突变时给出可能原因、需要补充的数据和下一步验证动作。\nversion: 0.9.0\n---\n\n## 思路\n先区分真变化还是口径变化，再分内部原因和外部原因。\n每条原因都要给一个可以立刻验证的动作。','0.9.0','published',NULL,NULL,19,0,'2026-11-10T15:10:52.901Z','2026-11-10T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (14,3,'邮件回复助手','根据上下文写一封简短、得体、带明确行动项的回复邮件。','---\nname: 邮件回复助手\ndescription: 根据上下文写一封简短、得体、带明确行动项的回复邮件。\nversion: 1.2.1\n---\n\n## 结构\n先给对方结论，再给理由，最后给下一步和时间点。\n中文和英文各给一版。','1.2.1','published',NULL,NULL,167,0,'2026-11-08T15:10:52.901Z','2026-11-08T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (15,2,'单元测试补全','为给定类补齐边界与异常路径的单元测试，并说明每条用例守的是什么。','---\nname: 单元测试补全\ndescription: 为给定类补齐边界与异常路径的单元测试，并说明每条用例守的是什么。\nversion: 1.0.0\n---\n\n## 覆盖清单\n空值、边界值、并发、异常传播、幂等。\n每条用例用一行注释写清防的是哪种回归。','1.0.0','published',NULL,NULL,88,0,'2026-11-05T15:10:52.901Z','2026-11-05T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (16,2,'读书笔记结构化','把划线内容整理成观点、论据、我的判断三层结构。','---\nname: 读书笔记结构化\ndescription: 把划线内容整理成观点、论据、我的判断三层结构。\nversion: 1.0.0\n---\n\n## 输出\n每章一节，每节不超过五行：作者观点 / 支撑论据 / 我的判断。','1.0.0','published',NULL,NULL,33,0,'2026-11-03T15:10:52.901Z','2026-11-03T15:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (17,5,'竞品分析框架','按功能、价格、渠道三轴拆竞品，输出可落地的差异化建议。','---\nname: 竞品分析框架\nversion: 1.0.0\n---\n\n## 三轴\n功能覆盖、价格带、渠道触达。','1.0.0','pending',NULL,NULL,0,0,'2026-11-16T09:10:52.901Z','2026-11-16T09:10:52.901Z');
+INSERT INTO `skills` (`id`, `author_id`, `name`, `description`, `content_md`, `version`, `status`, `reject_reason`, `takedown_reason`, `use_count`, `report_count`, `created_at`, `updated_at`) VALUES (18,2,'周会主持稿','给 30 分钟周会准备议程、时间盒和会后跟进清单。','---\nname: 周会主持稿\nversion: 1.0.0\n---\n\n## 议程\n5 分钟同步、15 分钟议题、10 分钟决策。','1.0.0','pending',NULL,NULL,0,0,'2026-11-16T06:10:52.901Z','2026-11-16T06:10:52.901Z');
+/*!40000 ALTER TABLE `skills` ENABLE KEYS */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
-## 输出
-- 慢在哪一步：全表扫描、回表还是临时表
-- 索引怎么加，为什么这么加
-- 改写后的 SQL','2.0.1','published',96,0,'2026-11-16T10:10:52.901Z','2026-11-16T10:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'小红书种草文案','把产品卖点改写成小红书风格的笔记，含标题、正文和话题标签。','["写作","电商"]','|写作|电商|','---
-name: 小红书种草文案
-description: 把产品卖点改写成小红书风格的笔记，含标题、正文和话题标签。
-tags: [写作电商]
-version: 1.0.0
----
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
-## 输出格式
-标题三选一，带一点情绪；正文分三段：痛点、体验、结论；末尾给 5 个话题。
-
-## 注意
-不写功效承诺，不用极限词。','1.0.0','published',214,0,'2026-11-15T17:10:52.901Z','2026-11-15T17:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (1,'面试题生成器','按岗位 JD 出十道递进难度的面试题，附参考答案与评分点。','["招聘","写作"]','|招聘|写作|','---
-name: 面试题生成器
-description: 按岗位 JD 出十道递进难度的面试题，附参考答案与评分点。
-tags: [招聘写作]
-version: 1.1.0
----
-
-## 怎么做
-先读 JD 提取三个核心能力，再按 3 易 5 中 2 难分配。
-每题给：考察点、及格线答案、加分答案。','1.1.0','published',73,0,'2026-11-15T13:10:52.901Z','2026-11-15T13:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'合同风险审查','逐条标出合同中对你不利的条款，给出替代表述和谈判建议。','["法务","效率"]','|法务|效率|','---
-name: 合同风险审查
-description: 逐条标出合同中对你不利的条款，给出替代表述和谈判建议。
-tags: [法务效率]
-version: 1.0.2
----
-
-## 关注点
-付款节点、违约责任、单方解约权、知识产权归属、争议解决地。
-
-## 输出
-表格：条款原文 / 风险 / 建议改法 / 谈判优先级','1.0.2','published',41,0,'2026-11-14T15:10:52.901Z','2026-11-14T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'简历逐句润色','把经历改写成有数字、有影响力的表达，控制在一页以内。','["招聘","写作"]','|招聘|写作|','---
-name: 简历逐句润色
-description: 把经历改写成有数字、有影响力的表达，控制在一页以内。
-tags: [招聘写作]
-version: 1.4.0
----
-
-## 原则
-动词开头、结果可量化、删掉形容词。
-
-## 例子
-差：负责了后台系统的开发
-好：重构订单查询，P99 从 1.2s 降到 180ms','1.4.0','published',305,0,'2026-11-13T15:10:52.901Z','2026-11-13T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (1,'需求拆解成用户故事','一句话需求拆成用户故事、验收标准和边界情况清单。','["产品","效率"]','|产品|效率|','---
-name: 需求拆解成用户故事
-description: 一句话需求拆成用户故事、验收标准和边界情况清单。
-tags: [产品效率]
-version: 1.0.0
----
-
-## 输出
-- 角色 / 目标 / 价值 三段式用户故事
-- 每条故事给 2 到 4 条验收标准
-- 单列不做的边界：空态、超时、权限不足','1.0.0','published',58,0,'2026-11-12T15:10:52.901Z','2026-11-12T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'数据看板异常解读','指标突变时给出可能原因、需要补充的数据和下一步验证动作。','["数据","分析"]','|数据|分析|','---
-name: 数据看板异常解读
-description: 指标突变时给出可能原因、需要补充的数据和下一步验证动作。
-tags: [数据分析]
-version: 0.9.0
----
-
-## 思路
-先区分真变化还是口径变化，再分内部原因和外部原因。
-每条原因都要给一个可以立刻验证的动作。','0.9.0','published',19,0,'2026-11-10T15:10:52.901Z','2026-11-10T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (1,'邮件回复助手','根据上下文写一封简短、得体、带明确行动项的回复邮件。','["写作","英语"]','|写作|英语|','---
-name: 邮件回复助手
-description: 根据上下文写一封简短、得体、带明确行动项的回复邮件。
-tags: [写作英语]
-version: 1.2.1
----
-
-## 结构
-先给对方结论，再给理由，最后给下一步和时间点。
-中文和英文各给一版。','1.2.1','published',167,0,'2026-11-08T15:10:52.901Z','2026-11-08T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'单元测试补全','为给定类补齐边界与异常路径的单元测试，并说明每条用例守的是什么。','["编程","测试"]','|编程|测试|','---
-name: 单元测试补全
-description: 为给定类补齐边界与异常路径的单元测试，并说明每条用例守的是什么。
-tags: [编程测试]
-version: 1.0.0
----
-
-## 覆盖清单
-空值、边界值、并发、异常传播、幂等。
-每条用例用一行注释写清防的是哪种回归。','1.0.0','published',88,0,'2026-11-05T15:10:52.901Z','2026-11-05T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'读书笔记结构化','把划线内容整理成观点、论据、我的判断三层结构。','["写作","效率"]','|写作|效率|','---
-name: 读书笔记结构化
-description: 把划线内容整理成观点、论据、我的判断三层结构。
-tags: [写作效率]
-version: 1.0.0
----
-
-## 输出
-每章一节，每节不超过五行：作者观点 / 支撑论据 / 我的判断。','1.0.0','published',33,0,'2026-11-03T15:10:52.901Z','2026-11-03T15:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'竞品分析框架','按功能、价格、渠道三轴拆竞品，输出可落地的差异化建议。','["产品","分析"]','|产品|分析|','---
-name: 竞品分析框架
-tags: [产品]
-version: 1.0.0
----
-
-## 三轴
-功能覆盖、价格带、渠道触达。','1.0.0','pending',0,0,'2026-11-16T09:10:52.901Z','2026-11-16T09:10:52.901Z');
-INSERT INTO skills (author_id,name,description,tags,tags_text,content_md,version,status,use_count,report_count,created_at,updated_at) VALUES (2,'周会主持稿','给 30 分钟周会准备议程、时间盒和会后跟进清单。','["效率","写作"]','|效率|写作|','---
-name: 周会主持稿
-tags: [效率]
-version: 1.0.0
----
-
-## 议程
-5 分钟同步、15 分钟议题、10 分钟决策。','1.0.0','pending',0,0,'2026-11-16T06:10:52.901Z','2026-11-16T06:10:52.901Z');

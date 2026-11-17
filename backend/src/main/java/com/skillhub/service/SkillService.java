@@ -42,24 +42,18 @@ public class SkillService {
     // ---------------------------------------------------------------- 列表
 
     /** 首页 / 搜索。游客可访问，但游客只能搜元信息，登录后才搜正文。 */
-    public PageDto<Dtos.SkillSummary> list(String q, String tag, String sort, int page, int pageSize,
+    public PageDto<Dtos.SkillSummary> list(String q, String sort, int page, int pageSize,
                                            CurrentUser viewer) {
         Paging paging = Paging.of(page, pageSize);
         boolean searchContent = viewer != null;
         String normalizedSort = "hot".equalsIgnoreCase(sort) ? "hot" : "new";
-        Skills.Page result = skills.searchPublished(q, tag, searchContent, normalizedSort,
+        Skills.Page result = skills.searchPublished(q, searchContent, normalizedSort,
                 paging.offset(), paging.pageSize());
         Set<Long> favorites = favoritedIds(viewer, result.items());
         List<Dtos.SkillSummary> items = result.items().stream()
                 .map(row -> assembler.summary(row, favorites.contains(row.id())))
                 .toList();
         return PageDto.of(items, result.total(), paging.page(), paging.pageSize(), paging.offset());
-    }
-
-    public List<Dtos.TagItem> tags() {
-        return skills.publishedTags().stream()
-                .map(t -> new Dtos.TagItem(t.tag(), t.count()))
-                .toList();
     }
 
     // ---------------------------------------------------------------- 详情
@@ -112,7 +106,7 @@ public class SkillService {
         SkillFile.Validated validated = validate(contentMd);
         boolean direct = me.isAdmin() || isTrustedAuthor(me.id());
         String status = direct ? "published" : "pending";
-        long id = skills.insert(me.id(), validated.name(), validated.description(), validated.tags(),
+        long id = skills.insert(me.id(), validated.name(), validated.description(),
                 SkillFile.render(validated), validated.version(), status, Times.now());
         return detail(id, me);
     }
@@ -120,8 +114,8 @@ public class SkillService {
     @Transactional
     public Dtos.SkillDetail update(long id, CurrentUser me, String contentMd) {
         Skills.Row row = mustFind(id);
-        boolean owner = me.id() == row.authorId();
-        if (!owner && !me.isAdmin()) {
+        // 编辑权只属于作者本人：管理员只有审核 / 下架 / 恢复，不能改他人内容
+        if (me.id() != row.authorId()) {
             throw ApiException.forbidden("NOT_AUTHOR", "只有作者本人可以编辑");
         }
         if ("taken_down".equals(row.status())) {
@@ -134,14 +128,15 @@ public class SkillService {
         boolean direct = me.isAdmin() || isTrustedAuthor(row.authorId());
         String status = direct ? "published" : "pending";
         // 重新编辑后进入待审核，清空上一次的驳回原因
-        skills.updateContent(id, validated.name(), validated.description(), validated.tags(),
+        skills.updateContent(id, validated.name(), validated.description(),
                 SkillFile.render(validated), validated.version(), status, null, Times.now());
         return detail(id, me);
     }
 
     public void delete(long id, CurrentUser me) {
         Skills.Row row = mustFind(id);
-        if (me.id() != row.authorId() && !me.isAdmin()) {
+        // 删除同样是作者专属操作；管理员处理违规内容走下架 / 恢复
+        if (me.id() != row.authorId()) {
             throw ApiException.forbidden("NOT_AUTHOR", "只有作者本人可以删除");
         }
         skills.softDelete(id, Times.now());

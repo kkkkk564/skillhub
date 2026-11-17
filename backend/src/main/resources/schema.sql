@@ -49,8 +49,6 @@ CREATE TABLE IF NOT EXISTS skills (
     author_id       BIGINT       NOT NULL,
     name            VARCHAR(40)  NOT NULL,
     description     VARCHAR(200) NOT NULL,
-    tags            VARCHAR(512) NOT NULL,
-    tags_text       VARCHAR(512) NOT NULL,
     content_md      MEDIUMTEXT   NOT NULL,
     version         VARCHAR(20)  NOT NULL,
     status          VARCHAR(16)  NOT NULL DEFAULT 'pending',

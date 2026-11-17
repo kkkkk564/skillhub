@@ -46,7 +46,7 @@ public class Assembler {
     }
 
     public Dtos.SkillSummary summary(Skills.Row row, boolean favorited) {
-        return new Dtos.SkillSummary(row.id(), row.name(), row.description(), row.tags(), row.version(),
+        return new Dtos.SkillSummary(row.id(), row.name(), row.description(), row.version(),
                 row.status(), publicUser(row.authorId(), row.authorNickname(), row.authorAvatarColor()),
                 row.useCount(), row.createdAt(), row.updatedAt(), favorited,
                 row.reportCount() > 0 ? row.reportCount() : null);

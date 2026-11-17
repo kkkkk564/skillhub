@@ -53,7 +53,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 Avatars.colorFor("小林"), now);
         users.setRole(adminId, "admin");
 
-        seed(demoId, "会议纪要整理", "把零散的会议记录整理成结论清晰、待办明确的纪要", List.of("写作", "会议", "效率"),
+        seed(demoId, "会议纪要整理", "把零散的会议记录整理成结论清晰、待办明确的纪要",
                 """
                         你是一名会议纪要助手。用户会把会议录音转写或随手记的笔记发给你，请整理成结构化纪要。
 
@@ -69,7 +69,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                         - 人名、时间、数字保持原样
                         """, "1.0.0", "published", now);
 
-        seed(demoId, "代码审查助手", "按清单逐项检查提交，输出可直接贴进 PR 的评审意见", List.of("编程", "效率"),
+        seed(demoId, "代码审查助手", "按清单逐项检查提交，输出可直接贴进 PR 的评审意见",
                 """
                         你是一名严格的代码审查者。用户会贴出 diff 或代码片段，请按下面的清单审查。
 
@@ -85,7 +85,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                         没有问题就直说，不要为了凑数硬找问题。
                         """, "1.2.0", "published", now);
 
-        seed(demoId, "旅行行程规划", "根据天数、预算和偏好排出可执行的每日行程", List.of("生活", "旅行"),
+        seed(demoId, "旅行行程规划", "根据天数、预算和偏好排出可执行的每日行程",
                 """
                         你是一名行程规划师。请先向用户确认：出发地、目的地、天数、预算、同行人、偏好（美食/自然/人文/购物）。
 
@@ -96,7 +96,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                         - 预算按交通、住宿、餐饮、门票分项列出估值
                         """, "1.0.0", "pending", now);
 
-        seed(demoId, "英语邮件润色", "把中英混杂的草稿改成得体的商务英语邮件", List.of("写作", "英语"),
+        seed(demoId, "英语邮件润色", "把中英混杂的草稿改成得体的商务英语邮件",
                 """
                         你是一名商务英语编辑。用户会给你一封邮件草稿，请改写为得体的英文商务邮件。
 
@@ -111,19 +111,18 @@ public class DemoDataSeeder implements ApplicationRunner {
         log.info("[seed] 演示数据已写入：{} 个技能；管理员 {} / {}", 4, ADMIN_EMAIL, ADMIN_PASSWORD);
     }
 
-    private void seed(long authorId, String name, String description, List<String> tags,
+    private void seed(long authorId, String name, String description,
                       String body, String version, String status, String now) {
         String content = """
                 ---
                 name: %s
                 description: %s
-                tags: [%s]
                 version: %s
                 ---
 
-                %s""".formatted(name, description, String.join(", ", tags), version, body.strip());
+                %s""".formatted(name, description, version, body.strip());
         SkillFile.Validated validated = SkillFile.parseAndValidate(content);
-        skills.insert(authorId, validated.name(), validated.description(), validated.tags(),
+        skills.insert(authorId, validated.name(), validated.description(),
                 SkillFile.render(validated), validated.version(), status, now);
     }
 }

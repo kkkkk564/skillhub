@@ -225,6 +225,12 @@ def main():
     admin_token = admin[2]["token"]
     admin_id = admin[2]["user"]["id"]
 
+    status, _, body = call("PUT", "/api/v1/skills/%d" % skill_id, admin_token, {"contentMd": SKILL})
+    check("管理员编辑他人技能 403", status == 403 and err_code(body) == "NOT_AUTHOR", body)
+
+    status, _, body = call("DELETE", "/api/v1/skills/%d" % skill_id, admin_token)
+    check("管理员删除他人技能 403", status == 403 and err_code(body) == "NOT_AUTHOR", body)
+
     status, _, body = call("GET", "/api/v1/admin/skills/pending", reporter_token)
     check("非管理员访问管理端 403", status == 403 and err_code(body) == "ADMIN_ONLY", body)
 

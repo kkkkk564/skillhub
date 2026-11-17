@@ -37,17 +37,10 @@ public class SkillsController {
     @GetMapping
     public PageDto<Dtos.SkillSummary> list(@Auth(required = false) CurrentUser me,
                                            @RequestParam(required = false) String q,
-                                           @RequestParam(required = false) String tag,
                                            @RequestParam(defaultValue = "new") String sort,
                                            @RequestParam(defaultValue = "1") int page,
                                            @RequestParam(defaultValue = "20") int pageSize) {
-        return skillService.list(q, tag, sort, page, pageSize, me);
-    }
-
-    /** 全部标签及使用次数，供筛选栏使用。 */
-    @GetMapping("/tags")
-    public List<Dtos.TagItem> tags() {
-        return skillService.tags();
+        return skillService.list(q, sort, page, pageSize, me);
     }
 
     /** 详情。未登录返回 401，客户端拦截后跳登录。 */

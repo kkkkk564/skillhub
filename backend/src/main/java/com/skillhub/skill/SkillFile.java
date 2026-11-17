@@ -3,9 +3,7 @@ package com.skillhub.skill;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -18,7 +16,6 @@ import java.util.regex.Pattern;
  * ---
  * name: 周报生成器
  * description: 把零散记录整理成周报
- * tags: [写作, 效率]
  * version: 1.0.0
  * ---
  *
@@ -27,11 +24,9 @@ import java.util.regex.Pattern;
  */
 public final class SkillFile {
 
-    public static final List<String> REQUIRED_FIELDS = List.of("name", "description", "tags", "version");
+    public static final List<String> REQUIRED_FIELDS = List.of("name", "description", "version");
     public static final int MAX_NAME_LENGTH = 40;
     public static final int MAX_DESCRIPTION_LENGTH = 200;
-    public static final int MIN_TAGS = 1;
-    public static final int MAX_TAGS = 5;
 
     private static final Pattern VERSION = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
 
@@ -49,7 +44,7 @@ public final class SkillFile {
     public record Parsed(Map<String, Object> meta, String body) {
     }
 
-    public record Validated(String name, String description, List<String> tags, String version,
+    public record Validated(String name, String description, String version,
                             String body, Map<String, Object> meta) {
     }
 
@@ -118,29 +113,6 @@ public final class SkillFile {
             throw new SkillFormatException("description 不能超过 " + MAX_DESCRIPTION_LENGTH + " 个字符", "description");
         }
 
-        Object rawTags = meta.get("tags");
-        List<String> tags = new ArrayList<>();
-        if (rawTags instanceof List<?> list) {
-            LinkedHashSet<String> unique = new LinkedHashSet<>();
-            for (Object item : list) {
-                String tag = String.valueOf(item).trim();
-                if (!tag.isEmpty()) {
-                    unique.add(tag);
-                }
-            }
-            tags.addAll(unique);
-        } else {
-            throw new SkillFormatException("tags 必须是数组，例如 [写作, 效率]", "tags");
-        }
-        if (tags.size() < MIN_TAGS || tags.size() > MAX_TAGS) {
-            throw new SkillFormatException("tags 数量需为 " + MIN_TAGS + "-" + MAX_TAGS + " 个", "tags");
-        }
-        for (String tag : tags) {
-            if (tag.codePointCount(0, tag.length()) > 20) {
-                throw new SkillFormatException("单个 tag 不能超过 20 个字符：" + tag, "tags");
-            }
-        }
-
         String versionRaw = String.valueOf(meta.get("version")).trim();
         if (!VERSION.matcher(versionRaw).matches()) {
             throw new SkillFormatException("version 必须是 x.y.z 形式，例如 1.0.0", "version");
@@ -151,15 +123,14 @@ public final class SkillFile {
             throw new SkillFormatException("正文不能为空", "body");
         }
 
-        return new Validated(name, description, List.copyOf(tags), versionRaw, body, meta);
+        return new Validated(name, description, versionRaw, body, meta);
     }
 
-    /** 重新生成全文：四个必填键置顶，其余键原样保留。 */
+    /** 重新生成全文：三个必填键置顶，其余键原样保留。 */
     public static String render(Validated validated) {
         Map<String, Object> normalized = new LinkedHashMap<>();
         normalized.put("name", validated.name());
         normalized.put("description", validated.description());
-        normalized.put("tags", validated.tags());
         normalized.put("version", validated.version());
         for (Map.Entry<String, Object> entry : validated.meta().entrySet()) {
             if (!REQUIRED_FIELDS.contains(entry.getKey())) {

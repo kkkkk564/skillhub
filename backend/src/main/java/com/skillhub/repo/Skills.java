@@ -1,35 +1,24 @@
 package com.skillhub.repo;
 
-import com.skillhub.util.Jsons;
 import com.skillhub.util.Sql;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class Skills {
 
-    public record Row(long id, long authorId, String name, String description, String tagsJson, String tagsText,
+    public record Row(long id, long authorId, String name, String description,
                       String contentMd, String version, String status, String rejectReason, String takedownReason,
                       long useCount, long reportCount, String createdAt, String updatedAt,
                       String authorNickname, String authorAvatarColor) {
-
-        public List<String> tags() {
-            return Jsons.readTags(tagsJson);
-        }
     }
 
     public record Page(List<Row> items, long total) {
-    }
-
-    public record TagCount(String tag, long count) {
     }
 
     private static final String SELECT = """
@@ -42,8 +31,6 @@ public class Skills {
             rs.getLong("author_id"),
             rs.getString("name"),
             rs.getString("description"),
-            rs.getString("tags"),
-            rs.getString("tags_text"),
             rs.getString("content_md"),
             rs.getString("version"),
             rs.getString("status"),
@@ -68,15 +55,13 @@ public class Skills {
     }
 
     /** 首页 / 搜索：只返回 published。q 为空则不过滤关键词。 */
-    public Page searchPublished(String q, String tag, boolean searchContent, String sort, int offset, int limit) {
+    public Page searchPublished(String q, boolean searchContent, String sort, int offset, int limit) {
         StringBuilder where = new StringBuilder(" WHERE s.status = 'published'");
         List<Object> args = new java.util.ArrayList<>();
         if (q != null && !q.isBlank()) {
             String like = "%" + escapeLike(q.trim()) + "%";
             // MySQL 的 LIKE 默认转义符就是反斜杠，不需要 ESCAPE 子句
-            where.append(" AND (s.name LIKE ? OR s.description LIKE ?")
-                    .append(" OR s.tags_text LIKE ?");
-            args.add(like);
+            where.append(" AND (s.name LIKE ? OR s.description LIKE ?");
             args.add(like);
             args.add(like);
             if (searchContent) {
@@ -84,10 +69,6 @@ public class Skills {
                 args.add(like);
             }
             where.append(")");
-        }
-        if (tag != null && !tag.isBlank()) {
-            where.append(" AND s.tags_text LIKE ?");
-            args.add("%|" + escapeLike(tag.trim()) + "|%");
         }
         String order = "hot".equals(sort)
                 ? " ORDER BY s.use_count DESC, s.created_at DESC, s.id DESC"
@@ -135,25 +116,25 @@ public class Skills {
         return new Page(items, total == null ? 0 : total);
     }
 
-    public long insert(long authorId, String name, String description, List<String> tags, String contentMd,
+    public long insert(long authorId, String name, String description, String contentMd,
                        String version, String status, String createdAt) {
         return Sql.insert(jdbc, """
-                        INSERT INTO skills (author_id, name, description, tags, tags_text, content_md, version,
+                        INSERT INTO skills (author_id, name, description, content_md, version,
                                             status, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                authorId, name, description, Jsons.writeTags(tags), tagsToText(tags), contentMd, version,
+                authorId, name, description, contentMd, version,
                 status, createdAt, createdAt);
     }
 
-    public void updateContent(long id, String name, String description, List<String> tags, String contentMd,
+    public void updateContent(long id, String name, String description, String contentMd,
                               String version, String status, String rejectReason, String updatedAt) {
         jdbc.update("""
-                        UPDATE skills SET name = ?, description = ?, tags = ?, tags_text = ?, content_md = ?,
+                        UPDATE skills SET name = ?, description = ?, content_md = ?,
                                           version = ?, status = ?, reject_reason = ?, updated_at = ?
                         WHERE id = ?
                         """,
-                name, description, Jsons.writeTags(tags), tagsToText(tags), contentMd, version, status,
+                name, description, contentMd, version, status,
                 rejectReason, updatedAt, id);
     }
 
@@ -213,24 +194,6 @@ public class Skills {
         return new java.util.HashSet<>(ids);
     }
 
-    /** 已发布技能的全部 tag 及出现次数，按次数倒序。 */
-    public List<TagCount> publishedTags() {
-        List<String> rows = jdbc.queryForList("SELECT tags_text FROM skills WHERE status = 'published'", String.class);
-        Map<String, Long> counts = new HashMap<>();
-        for (String text : rows) {
-            for (String tag : splitTagsText(text)) {
-                counts.merge(tag, 1L, Long::sum);
-            }
-        }
-        return counts.entrySet().stream()
-                .sorted((a, b) -> {
-                    int byCount = Long.compare(b.getValue(), a.getValue());
-                    return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
-                })
-                .map(e -> new TagCount(e.getKey(), e.getValue()))
-                .toList();
-    }
-
     /** 软删除：保留行，状态置 deleted，所有对外查询都会过滤掉。 */
     public void softDelete(long id, String updatedAt) {
         jdbc.update("UPDATE skills SET status = 'deleted', updated_at = ? WHERE id = ?", updatedAt, id);
@@ -239,26 +202,6 @@ public class Skills {
     public long countByStatus(String status) {
         Long count = jdbc.queryForObject("SELECT COUNT(*) FROM skills WHERE status = ?", Long.class, status);
         return count == null ? 0 : count;
-    }
-
-    public static String tagsToText(List<String> tags) {
-        StringBuilder sb = new StringBuilder("|");
-        for (String tag : tags) {
-            sb.append(tag).append('|');
-        }
-        return sb.toString();
-    }
-
-    private static List<String> splitTagsText(String text) {
-        Map<String, Boolean> result = new LinkedHashMap<>();
-        if (text != null) {
-            for (String part : text.split("\\|")) {
-                if (!part.isBlank()) {
-                    result.put(part.trim(), Boolean.TRUE);
-                }
-            }
-        }
-        return List.copyOf(result.keySet());
     }
 
     static String escapeLike(String value) {

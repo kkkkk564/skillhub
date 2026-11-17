@@ -221,9 +221,10 @@ class NavPill(c: Context) : LinearLayout(c) {
             val col = if (i == active) C.text else C.text3
             val cell = LinearLayout(ctx).apply {
                 orientation = VERTICAL
+                // 上下都不留 padding：靠 gravity=CENTER 让「图标 + 文字」这一组整体垂直居中。
+                // 之前这里写了 dp(11) 的上内边距，会把整组往下压 5.5dp，看起来就是偏下。
                 gravity = Gravity.CENTER
                 isClickable = true
-                setPadding(0, dp(11), 0, 0)
                 setOnClickListener {
                     if (active != i) {
                         active = i

@@ -230,9 +230,10 @@ class AdminDetailActivity : BaseActivity() {
 
         when (s.status) {
             "pending" -> {
-                actionBar.addView(ghost("驳回", C.dangerInk, C.dangerSoft) { reject() }, lp(0, dp(48), 1f))
+                // 驳回与通过审核统一为同一种实心按钮：同高、同圆角、等宽，仅颜色区分语义
+                actionBar.addView(solid("驳回", C.danger) { reject() }, lp(0, dp(48), 1f))
                 actionBar.addView(View(this).apply { layoutParams = lp(dp(10), 1) })
-                actionBar.addView(solid("通过审核", C.primary) { approve() }, lp(0, dp(48), 1.4f))
+                actionBar.addView(solid("通过审核", C.primary) { approve() }, lp(0, dp(48), 1f))
             }
             "published" -> {
                 actionBar.addView(

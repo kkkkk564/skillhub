@@ -32,32 +32,32 @@ public final class Dtos {
     public record SendCode(boolean sent, int expiresIn, int retryAfter, String debugCode) {
     }
 
-    public record SkillSummary(long id, String name, String description, List<String> tags, String version,
+    public record SkillSummary(long id, String name, String description, String version,
                                String status, PublicUser author, long useCount, String createdAt,
                                String updatedAt, boolean favorited, Long reportCount) {
     }
 
-    public record SkillDetail(long id, String name, String description, List<String> tags, String version,
+    public record SkillDetail(long id, String name, String description, String version,
                               String status, PublicUser author, long useCount, String createdAt,
                               String updatedAt, boolean favorited, Long reportCount,
                               String contentMd, String rejectReason) {
 
         public static SkillDetail from(SkillSummary summary, String contentMd, String rejectReason) {
-            return new SkillDetail(summary.id(), summary.name(), summary.description(), summary.tags(),
+            return new SkillDetail(summary.id(), summary.name(), summary.description(),
                     summary.version(), summary.status(), summary.author(), summary.useCount(),
                     summary.createdAt(), summary.updatedAt(), summary.favorited(), summary.reportCount(),
                     contentMd, rejectReason);
         }
     }
 
-    public record SkillAdminDetail(long id, String name, String description, List<String> tags, String version,
+    public record SkillAdminDetail(long id, String name, String description, String version,
                                    String status, PublicUser author, long useCount, String createdAt,
                                    String updatedAt, boolean favorited, Long reportCount,
                                    String contentMd, String rejectReason, String takedownReason,
                                    long authorId) {
 
         public static SkillAdminDetail from(SkillDetail detail, String takedownReason, long authorId) {
-            return new SkillAdminDetail(detail.id(), detail.name(), detail.description(), detail.tags(),
+            return new SkillAdminDetail(detail.id(), detail.name(), detail.description(),
                     detail.version(), detail.status(), detail.author(), detail.useCount(),
                     detail.createdAt(), detail.updatedAt(), detail.favorited(), detail.reportCount(),
                     detail.contentMd(), detail.rejectReason(), takedownReason, authorId);
@@ -75,9 +75,6 @@ public final class Dtos {
 
     public record AuditItem(long id, String action, String targetType, long targetId, String note,
                             String createdAt, long adminId, String adminNickname) {
-    }
-
-    public record TagItem(String tag, long count) {
     }
 
     public record EnumItem(String value, String label) {

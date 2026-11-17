@@ -56,7 +56,7 @@ App 内默认后端地址是 `http://127.0.0.1:8080`，可在 **我的 → 齿�
 | **发现**（一级） | 固定按最新排序（无排序入口）、滚动到底自动翻页、顶栏刷新 | `GET /skills?sort=new` |
 | **搜索** | 350ms 防抖搜索、最近搜索历史、清空 | `GET /skills?q=` |
 | **详情** | Markdown 渲染、收藏、复制全文、下载 md、举报、作者可编辑/删除、管理员可下架 | `GET /skills/{id}`、`POST\|DELETE /favorite`、`POST /use`、`GET /{id}/raw`、`POST /{id}/report`、`DELETE /{id}` |
-| **发布 / 编辑**（FAB） | 整篇 md 编辑器（front matter 带 name/description/tags/version）、草稿自动保存、本地解析预览 | `POST /skills`、`PUT /skills/{id}` |
+| **发布 / 编辑**（FAB） | 整篇 md 编辑器（front matter 带 name/description/version）、草稿自动保存、本地解析预览 | `POST /skills`、`PUT /skills/{id}` |
 | **登录 / 注册 / 忘记密码** | 验证码登录 / 密码登录分段切换、60s 倒计时、debugCode 自动填 | `POST /auth/code`、`/auth/login/code`、`/auth/login/password`、`/auth/register`、`/auth/password/reset` |
 | **我的**（一级） | 头像昵称邮箱、管理员统计卡（待审核/举报数）、我发布的 / 我收藏的 | `GET /users/me`、`/users/me/skills`、`/users/me/favorites` |
 | **设置** | 改昵称（含冷却提示）、改密码、改后端地址、退出登录 | `PATCH /users/me`、`POST /auth/password`、`POST /auth/logout` |
@@ -142,12 +142,24 @@ Gradle 缓存里只有 `core-ktx / appcompat / material / recyclerview / constra
 
 ## 7.1 变更记录
 
+- **2026-11-18｜彻底移除 tags 字段（后端 + DB + 客户端 + 文档）**：`SkillFile.REQUIRED_FIELDS` 改为 `name/description/version`，删除 tags 的解析与校验、`render()` 不再写 tags 键；`Dtos` 三个技能 DTO 去掉 `tags`、删 `TagItem`；`Skills` 去掉 `tags`/`tags_text` 列映射、映射方法、`TagCount`、`publishedTags()`、`tagsToText()`、`splitTagsText()`，`searchPublished` 去掉 tag 分支（关键词只匹配 name/description/正文）；`insert`/`updateContent` 去掉两列；`SkillService.list` 去掉 tag 参数、删 `tags()`；`SkillsController` 去掉 `tag` 查询参数和 `GET /skills/tags`；`DemoDataSeeder` 不再生成 tags；删除 `util/Jsons.java`；`schema.sql` 删两列并执行 `ALTER TABLE skills DROP COLUMN tags, DROP COLUMN tags_text`；Android 侧 `Models.Skill` 去掉 `tags`、发布页模板/提示/预览去掉 tags。**后台必须用 `mvn -DskipTests package` 重新打包并重启**（旧 jar 会因列不存在而 500）。验证：`POST /skills` 用不含 tags 的 md 返回 201 published，列表/详情 JSON 里已无 `tags` 字段，`GET /skills/tags` 已下线。
+
+- **2026-11-18**：清掉「标签」遗留文案 —— 搜索框占位符改「搜技能名、描述」，管理端空态改「换个筛选条件看看」，发布页提示与预览里中文「标签」改为字段名 `tags`。
+
+- **2026-11-18**：修改/设置密码弹窗增加「再输入一次新密码」二次确认框 —— 校验顺序「长度 ≥ 8 → 两次一致 → 调 `POST /auth/password`」；不一致时清空确认框、把焦点移回去、toast 提示，弹窗保持打开不提交。
+
+- **2026-11-17（深夜）**：① 全部 8 个 Activity 锁竖屏（manifest `screenOrientation="portrait"`）；② 修复「弹窗取消/确定点了没反应」——`ui/Dialog.kt` 的 `currentDialog` 字段声明后从未赋值，`currentDialog?.dismiss()` 一直是空操作；③ 主按钮回调支持否决：校验不通过时调 `dlg.preventDismiss()`，弹窗保持打开（改昵称/改密码已改成这个用法）；④ 排查记录：`adb shell screencap` 返回 0 字节**不是卡死**，而是密码框（`TYPE_TEXT_VARIATION_PASSWORD`）获得焦点时系统禁止截屏。
+
+- **2026-11-17（晚）**：底部胶囊导航「图标 + 文字」整体偏下 5.8dp —— `NavPill` 的每个 cell 写了 `setPadding(0, dp(11), 0, 0)`，把内容压下半个 padding 高度；去掉该内边距后靠 `gravity=CENTER` 真正居中（实测上下留白 32px / 31px）。同时修「下载 md」右端圆角被裁（底栏固定宽度 326dp > 屏宽可用 320dp，改 wrap_content + 内边距）。
+
+- **2026-11-17**：试做过「全屏 + 透明状态栏 + 透明顶栏 + 150dp 渐变」一版，真机调参到 2.4 指数后按用户要求**整体回退**（`git checkout` 恢复 `MainActivity.kt`/`Base.kt`，删除 `ui/Edge.kt`），恢复为「状态栏实色 + 顶栏在列表上方」的原样式。同时保留一个同期修的真 bug：`Md.inline()` 原来只给 `**粗体**` 加 span 却不去掉星号，导致正文显示 `**会议主题**`，已改为 `SpannableStringBuilder` 重建字符串。
+
 - **2026-11-16｜去掉卡片红点**：列表卡片右上角那个「24 小时内新发布」的红点删掉了（`Widgets.kt` 里 `SkillCardView` 的 `Time.isRecent` 分支），卡片只保留相对时间文字。`Context.dot()` 与 `Time.isRecent()` 两个工具函数留着未用。
 
 - **2026-11-16｜去掉排序入口**：发现页固定按最新排序（请求固定带 `sort=new`）。顶栏原本的「最新 / 最热」切换按钮和 ⋮ 菜单里的「恢复默认排序」一并删除，顶栏从 3 个圆形按钮减为 2 个（搜索 / 更多），⋮ 菜单剩 3 项（刷新列表 / 我的技能与收藏 / 设置）。
 
 - **2026-11-16｜取消分类 / 标签体系**：按需求把发现页的「全部 / 编程 / 写作…」标签筛选横条整块删除；卡片、详情页、审核详情里的技能标签 chip 也全部去掉；`GET /skills` 不再带 `tag` 参数。
-  **注意：后端 `SkillFile.REQUIRED_FIELDS` 仍要求 front matter 里有 `tags` 数组**（少于 1 个会报 `SKILL_FORMAT_ERROR`），所以发布页编辑器模板里保留了 `tags: [其他]` 这一行 —— 否则提交必然失败。这是格式要求，不是展示用的分类。`GET /skills/tags` 接口保留未用。
+  ~~注意：后端 `SkillFile.REQUIRED_FIELDS` 仍要求 front matter 里有 `tags` 数组~~ —— 该限制已于 2026-11-18 彻底移除，见下条。
 - **2026-11-16｜回退下拉刷新**：顶栏 ⋮ 里已经有「刷新列表」，两个入口重复，按需求把 `SwipeRefreshLayout` 整块移除（代码 + `build.gradle.kts` 依赖），`loadFeed(reset)` 逻辑不变。
 - **2026-11-16｜补演示数据**：`docs/seed-demo.sql` 直接往 `skills` 表插了 **11 条 published + 2 条 pending**（作者在 小林/管理员 之间交替，`use_count` 19–305，`created_at` 按 2h / 5h / 22h / 26h / 48h / 72h / 96h / 144h / 192h / 264h / 312h 分散）。这样发现页能同时看到「2 小时前（红点）/ 昨天 / 11-08 / 11-03」几种时间形态，并触发一次分页（10 条/页）。
   重跑：`mysql -u skillhub -pskillhub2026 -D skillhub --default-character-set=utf8mb4 < docs/seed-demo.sql`（先删除同名技能，脚本用纯 INSERT，重复跑会产生重复行）。

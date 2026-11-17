@@ -70,7 +70,7 @@ class SearchActivity : BaseActivity() {
         }
         box.addView(com.skillhub.app.ui.IconView(this, Ico.SEARCH, 18, C.text3))
         query = EditText(this).apply {
-            hint = "搜技能名、描述、标签"
+            hint = "搜技能名、描述"
             inputType = InputType.TYPE_CLASS_TEXT
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(C.text)

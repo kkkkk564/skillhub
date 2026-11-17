@@ -101,6 +101,12 @@ class Dlg private constructor(private val ctx: Context) {
         d.setOnShowListener {
             card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
         }
+        // 关键：按钮的点击回调里用的是 currentDialog?.dismiss()，
+        // 之前这个字段声明了却从没赋值 → 所有按钮点了都没反应（弹窗关不掉）。
+        currentDialog = d
+        d.setOnDismissListener {
+            if (currentDialog === d) currentDialog = null
+        }
         d.show()
         return d
     }
@@ -183,6 +189,14 @@ class Dlg private constructor(private val ctx: Context) {
 
     private var currentDialog: Dialog? = null
 
+    /** 主按钮回调里调用 preventDismiss() 可以让弹窗不关闭（校验没通过时用） */
+    private var vetoed = false
+
+    /** 校验不通过时调用：主按钮点完弹窗保持打开 */
+    fun preventDismiss() {
+        vetoed = true
+    }
+
 
     private var singleChoice = false
 
@@ -227,8 +241,9 @@ class Dlg private constructor(private val ctx: Context) {
                 if (bg != 0) background = roundBg(bg, 22)
                 isClickable = true
                 setOnClickListener {
+                    vetoed = false
                     posListener?.onClick(currentDialog, DialogInterface.BUTTON_POSITIVE)
-                    currentDialog?.dismiss()
+                    if (!vetoed) currentDialog?.dismiss()
                 }
             }
             pos.minWidth = dp(88)

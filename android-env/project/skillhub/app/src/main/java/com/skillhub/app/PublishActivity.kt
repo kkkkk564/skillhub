@@ -46,7 +46,6 @@ class PublishActivity : BaseActivity() {
     private val scaffold = """---
 name: 我的技能
 description: 一句话说清它解决什么问题
-tags: [其他]
 version: 1.0.0
 ---
 
@@ -88,7 +87,7 @@ version: 1.0.0
             layoutParams = lp(-1, -2).also { it.topMargin = dp(14) }
         }
         banner.addView(com.skillhub.app.ui.IconView(this, Ico.INFO, 18, C.warnInk))
-        banner.addView(tv("头部缺少 name / description / tags 会发布失败\n版本号不写默认 1.0.0，标签最多 5 个", 12f, C.warnInk).apply {
+        banner.addView(tv("头部缺少 name / description 会发布失败\n版本号不写默认 1.0.0", 12f, C.warnInk).apply {
             setLineSpacing(dp(4).toFloat(), 1f)
             layoutParams = lp(0, -2, 1f).also { it.leftMargin = dp(8) }
         })
@@ -219,13 +218,11 @@ version: 1.0.0
         val fm = parseFrontMatter(md)
         val name = fm["name"].orEmpty()
         val desc = fm["description"].orEmpty()
-        val tags = fm["tags"].orEmpty()
         val ver = fm["version"]?.takeIf { it.isNotBlank() } ?: "1.0.0"
         val body = md.substringAfter("\n---\n", "")
         val msg = buildString {
             append("名称：").append(if (name.isEmpty()) "⚠ 缺失" else name).append("\n\n")
             append("描述：").append(if (desc.isEmpty()) "⚠ 缺失" else desc).append("\n\n")
-            append("标签：").append(if (tags.isEmpty()) "⚠ 缺失" else tags).append("\n\n")
             append("版本：").append(ver).append("\n\n")
             append("正文 ").append(body.length).append(" 字")
         }

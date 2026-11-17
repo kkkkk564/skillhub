@@ -180,7 +180,7 @@ class AdminActivity : BaseActivity() {
 
     private fun renderSkills(items: List<Skill>, reset: Boolean) {
         if (reset && items.isEmpty()) {
-            list.addView(emptyView(this, "没有内容", "换个标签看看"))
+            list.addView(emptyView(this, "没有内容", "换个筛选条件看看"))
             return
         }
         for (s in items) {

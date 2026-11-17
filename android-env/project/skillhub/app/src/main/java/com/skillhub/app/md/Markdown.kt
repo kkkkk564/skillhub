@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Spannable
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
@@ -171,26 +172,41 @@ object Md {
         return hsv
     }
 
-    /** 解析行内 **粗体** 与 `代码` */
+    /** 解析行内 **粗体** 与 `代码`（去掉标记符本身） */
     fun inline(ctx: Context, s: String): CharSequence {
-        val out = SpannableString(s)
-        val bold = Regex("\\*\\*(.+?)\\*\\*")
-        for (m in bold.findAll(s)) {
-            out.setSpan(StyleSpan(Typeface.BOLD), m.range.first, m.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val re = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
+        val sb = SpannableStringBuilder()
+        var last = 0
+        for (m in re.findAll(s)) {
+            sb.append(s, last, m.range.first)
+            val boldText = m.groups[1]?.value
+            val codeText = m.groups[2]?.value
+            val start = sb.length
+            if (boldText != null) {
+                sb.append(boldText)
+                sb.setSpan(
+                    StyleSpan(Typeface.BOLD), start, sb.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            } else if (codeText != null) {
+                sb.append(codeText)
+                sb.setSpan(
+                    TypefaceSpan("monospace"), start, sb.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                sb.setSpan(
+                    BackgroundColorSpan(Color.parseColor("#F1F2F5")), start, sb.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                sb.setSpan(
+                    ForegroundColorSpan(Color.parseColor("#B42318")), start, sb.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+            last = m.range.last + 1
         }
-        val code = Regex("`([^`]+)`")
-        for (m in code.findAll(s)) {
-            out.setSpan(TypefaceSpan("monospace"), m.range.first, m.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-            out.setSpan(
-                BackgroundColorSpan(Color.parseColor("#F1F2F5")),
-                m.range.first, m.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-            out.setSpan(
-                ForegroundColorSpan(Color.parseColor("#B42318")),
-                m.range.first, m.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-        }
-        return out
+        sb.append(s, last, s.length)
+        return sb
     }
 
     private fun Context.mdText(s: String, size: Float, color: Int, bold: Boolean = false): TextView =

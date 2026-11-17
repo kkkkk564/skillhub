@@ -416,13 +416,12 @@ GET /api/v1/users/me/favorites?page=1&pageSize=20   登录
 #### 4.3.1 列表 / 搜索
 
 ```
-GET /api/v1/skills?q=&tag=&sort=new&page=1&pageSize=20   游客也可调用
+GET /api/v1/skills?q=&sort=new&page=1&pageSize=20   游客也可调用
 ```
 
 | 参数 | 说明 |
 | --- | --- |
-| `q` | 关键词，匹配名称、描述、标签；**登录后额外匹配正文** |
-| `tag` | 单个标签精确匹配 |
+| `q` | 关键词，匹配名称、描述；**登录后额外匹配正文** |
 | `sort` | `new`（默认，最新） / `hot`（按使用次数） |
 | `page` | 从 1 开始 |
 | `pageSize` | 1–50，默认 20，超过按 50 处理 |
@@ -439,7 +438,6 @@ GET /api/v1/skills?q=&tag=&sort=new&page=1&pageSize=20   游客也可调用
       "id": 2,
       "name": "代码审查助手",
       "description": "按清单逐项检查提交，输出可直接贴进 PR 的评审意见",
-      "tags": ["编程", "效率"],
       "version": "1.2.0",
       "status": "published",
       "author": { "id": 2, "nickname": "小林", "avatarColor": "#F2994A" },
@@ -460,19 +458,7 @@ GET /api/v1/skills?q=&tag=&sort=new&page=1&pageSize=20   游客也可调用
 - `favorited`：当前用户是否已收藏；游客恒为 `false`。
 - `reportCount`：待处理举报数，为 0 时是 `null`。
 
-#### 4.3.2 标签列表
-
-```
-GET /api/v1/skills/tags       游客
-```
-
-```json
-[ { "tag": "写作", "count": 2 }, { "tag": "效率", "count": 1 } ]
-```
-
-按使用次数倒序，可直接渲染成筛选 chip。
-
-#### 4.3.3 技能详情
+#### 4.3.2 技能详情
 
 ```
 GET /api/v1/skills/{id}       登录
@@ -488,7 +474,6 @@ GET /api/v1/skills/{id}       登录
   "id": 2,
   "name": "代码审查助手",
   "description": "按清单逐项检查提交，输出可直接贴进 PR 的评审意见",
-  "tags": ["编程", "效率"],
   "version": "1.2.0",
   "status": "published",
   "author": { "id": 2, "nickname": "小林", "avatarColor": "#F2994A" },
@@ -505,7 +490,7 @@ GET /api/v1/skills/{id}       登录
 - `contentMd`：**完整原始 Markdown，含 frontmatter**。这就是要复制/交给 agent 的内容。
 - `rejectReason`：仅 `rejected` 状态有值。
 
-#### 4.3.4 发布技能
+#### 4.3.3 发布技能
 
 ```
 POST /api/v1/skills           登录
@@ -513,7 +498,7 @@ POST /api/v1/skills           登录
 
 ```json
 {
-  "contentMd": "---\nname: 会议纪要整理\ndescription: 把零散记录整理成结论清晰的纪要\ntags: [写作, 会议]\nversion: 1.0.0\n---\n\n你是一名会议纪要助手……\n"
+  "contentMd": "---\nname: 会议纪要整理\ndescription: 把零散记录整理成结论清晰的纪要\nversion: 1.0.0\n---\n\n你是一名会议纪要助手……\n"
 }
 ```
 
@@ -525,10 +510,10 @@ POST /api/v1/skills           登录
 
 错误：400 `SKILL_FORMAT_ERROR`（`details.field` 指出哪个字段不合规）。
 
-#### 4.3.5 编辑技能
+#### 4.3.4 编辑技能
 
 ```
-PUT /api/v1/skills/{id}       登录（作者本人或管理员）
+PUT /api/v1/skills/{id}       登录（仅作者本人）
 ```
 
 ```json
@@ -536,19 +521,21 @@ PUT /api/v1/skills/{id}       登录（作者本人或管理员）
 ```
 
 - 非作者 → 403 `NOT_AUTHOR`；已下架 → 409 `SKILL_TAKEN_DOWN`。
-- 编辑后状态：信任作者/管理员 → `published`；新作者 → 回到 `pending` 并清空 `rejectReason`。
+- **管理员也不能编辑他人技能**：管理权限只包含审核 / 下架 / 恢复 / 封禁，改内容仍归作者。
+- 编辑后状态：作者是信任作者或管理员 → `published`；新作者 → 回到 `pending` 并清空 `rejectReason`。
 
 200：返回 `SkillDetail`。
 
-#### 4.3.6 删除技能
+#### 4.3.5 删除技能
 
 ```
-DELETE /api/v1/skills/{id}    登录（作者本人或管理员）
+DELETE /api/v1/skills/{id}    登录（仅作者本人）
 ```
 
-200：`{ "ok": true }`。软删除，之后详情返回 404。已下载到手机的 md 无法回收。
+- 非作者 → 403 `NOT_AUTHOR`（管理员同样不能删除他人技能，违规内容走下架）。
+- 200：`{ "ok": true }`。软删除，之后详情返回 404。已下载到手机的 md 无法回收。
 
-#### 4.3.7 下载（原始 Markdown）
+#### 4.3.6 下载（原始 Markdown）
 
 ```
 GET /api/v1/skills/{id}/raw   登录
@@ -575,7 +562,7 @@ Content-Disposition: attachment; filename="hui-yi-ji-yao-zheng-li-v1.0.0.md"; fi
 
 > 待审核的技能，作者本人可以下载（对应按钮矩阵里的「下载 · 复制 · 审核中」）；被驳回的不能。
 
-#### 4.3.8 记一次使用
+#### 4.3.7 记一次使用
 
 ```
 POST /api/v1/skills/{id}/use   登录
@@ -587,7 +574,7 @@ POST /api/v1/skills/{id}/use   登录
 
 200：返回更新后的 `SkillSummary`（`useCount` 已含本次）。
 
-#### 4.3.9 收藏 / 取消收藏
+#### 4.3.8 收藏 / 取消收藏
 
 ```
 POST   /api/v1/skills/{id}/favorite    登录
@@ -596,7 +583,7 @@ DELETE /api/v1/skills/{id}/favorite    登录
 
 200：`{ "ok": true }`。只有 `published` 可收藏；重复收藏幂等，不会报错。
 
-#### 4.3.10 举报
+#### 4.3.9 举报
 
 ```
 POST /api/v1/skills/{id}/report   登录
@@ -913,7 +900,6 @@ GET /health   游客
 | `id` | long | 技能 id |
 | `name` | string | 名称（≤40） |
 | `description` | string | 简介（≤200） |
-| `tags` | string[] | 1–5 个 |
 | `version` | string | 语义化版本 `x.y.z` |
 | `status` | string | 见 skill_status |
 | `author` | PublicUser | 作者 |
@@ -1001,7 +987,7 @@ GET /health   游客
 
 ### 6.1 游客 → 登录
 
-1. 游客可自由调用 `GET /skills`、`GET /skills/tags`、`GET /meta/enums`，卡片可正常展示。
+1. 游客可自由调用 `GET /skills`、`GET /meta/enums`，卡片可正常展示。
 2. 点进详情 → `GET /skills/{id}` 返回 **401**。
 3. 客户端统一拦截 401：记住当前技能 id（`redirectTo`），跳登录/注册页；登录成功后回跳详情。
 4. 收藏、举报、下载、发布同样会 401，同一套拦截逻辑。
@@ -1073,12 +1059,12 @@ GET /health   游客
 | 密码 | 8–72 位，不强制复杂度；连错 5 次锁 15 分钟 |
 | 昵称 | 2–20 字符、不含空格、全局唯一；30 天可改一次 |
 | token | 30 天，无刷新；登出/重置密码/封禁即失效 |
-| 技能格式 | YAML frontmatter 必填 `name` `description` `tags` `version`；name ≤40、description ≤200、tags 1–5、version `x.y.z`；正文非空 |
+| 技能格式 | YAML frontmatter 必填 `name` `description` `version`；name ≤40、description ≤200、version `x.y.z`；正文非空 |
 | 作者分档 | 已上架技能 < 3 = 新作者（进待审）；≥ 3 = 信任作者（直发） |
 | 使用计数 | 每人每技能只计一次 |
 | 举报 | 每人每技能一次；「其他」必填说明；下架时自动结清 |
 | 列表可见性 | 只有 `published`；下架/待审/驳回不出现在公开列表 |
-| 搜索可见性 | 游客只搜名称/描述/标签；登录后才搜正文 |
+| 搜索可见性 | 游客只搜名称/描述；登录后才搜正文 |
 | 分页 | `page` 从 1 开始，`pageSize` 最大 50 |
 
 ---

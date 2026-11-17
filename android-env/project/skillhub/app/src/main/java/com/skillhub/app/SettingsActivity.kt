@@ -145,17 +145,6 @@ class SettingsActivity : BaseActivity() {
         serverCard.addView(sRow)
         body.addView(serverCard, lp(-1, -2).also { it.topMargin = dp(12) })
 
-        if (Session.isAdmin) {
-            val adminCard = card()
-            adminCard.addView(
-                rowItem("管理端", "审核与举报处理", C.primary) {
-                    startActivity(Intent(this, AdminActivity::class.java))
-                },
-                lp(-1, dp(54))
-            )
-            body.addView(adminCard, lp(-1, -2).also { it.topMargin = dp(12) })
-        }
-
         if (Session.loggedIn) {
             body.addView(tv("退出登录", 15f, C.danger, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -229,31 +218,35 @@ class SettingsActivity : BaseActivity() {
             setPadding(dp(20), dp(6), dp(20), dp(4))
             addView(et, lp(-1, dp(48)))
         }
-        Dlg.builder(this)
+        val dlg = Dlg.builder(this)
             .setTitle("修改昵称")
             .setView(wrap)
             .setNegativeButton("取消", null)
-            .setPositiveButton("保存") { _, _ ->
-                val nick = et.text.toString().trim()
-                if (nick.isEmpty()) { toast("昵称不能为空"); return@setPositiveButton }
-                lifecycleScope.launch {
-                    try {
-                        Session.saveMe(Me.from(Api.patch("/users/me", JSONObject().put("nickname", nick))))
-                        toast("已修改")
-                        render()
-                    } catch (e: ApiException) {
-                        if (e.code == "NICKNAME_COOLDOWN") {
-                            val at = e.details?.optString("canRenameAt").orEmpty()
-                            toast("改名太频繁，可用时间 " + Time.date(at))
-                        } else {
-                            onApiError(e)
-                        }
-                    } catch (e: Throwable) {
+        dlg.setPositiveButton("保存") { _, _ ->
+            val nick = et.text.toString().trim()
+            if (nick.isEmpty()) {
+                dlg.preventDismiss()
+                toast("昵称不能为空")
+                return@setPositiveButton
+            }
+            lifecycleScope.launch {
+                try {
+                    Session.saveMe(Me.from(Api.patch("/users/me", JSONObject().put("nickname", nick))))
+                    toast("已修改")
+                    render()
+                } catch (e: ApiException) {
+                    if (e.code == "NICKNAME_COOLDOWN") {
+                        val at = e.details?.optString("canRenameAt").orEmpty()
+                        toast("改名太频繁，可用时间 " + Time.date(at))
+                    } else {
                         onApiError(e)
                     }
+                } catch (e: Throwable) {
+                    onApiError(e)
                 }
             }
-            .show()
+        }
+        dlg.show()
     }
 
     private fun changePassword() {
@@ -277,28 +270,48 @@ class SettingsActivity : BaseActivity() {
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = roundBg(C.soft, 12)
         }
+        val confirmEt = EditText(this).apply {
+            hint = "再输入一次新密码"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = roundBg(C.soft, 12)
+        }
         col.addView(oldEt, lp(-1, dp(48)))
         col.addView(newEt, lp(-1, dp(48)).also { it.topMargin = dp(9) })
-        Dlg.builder(this)
+        col.addView(confirmEt, lp(-1, dp(48)).also { it.topMargin = dp(9) })
+        val dlg = Dlg.builder(this)
             .setTitle(if (me.hasPassword) "修改密码" else "设置密码")
             .setView(col)
             .setNegativeButton("取消", null)
-            .setPositiveButton("确定") { _, _ ->
-                val np = newEt.text.toString()
-                if (np.length < 8) { toast("新密码至少 8 位"); return@setPositiveButton }
-                lifecycleScope.launch {
-                    try {
-                        val body = JSONObject().put("newPassword", np)
-                        if (me.hasPassword) body.put("oldPassword", oldEt.text.toString())
-                        Api.post("/auth/password", body)
-                        toast("密码已更新")
-                        refreshMe()
-                    } catch (e: Throwable) {
-                        onApiError(e)
-                    }
+        dlg.setPositiveButton("确定") { _, _ ->
+            val np = newEt.text.toString()
+            val cp = confirmEt.text.toString()
+            if (np.length < 8) {
+                dlg.preventDismiss()
+                toast(if (me.hasPassword) "新密码至少 8 位" else "密码至少 8 位")
+                return@setPositiveButton
+            }
+            if (np != cp) {
+                dlg.preventDismiss()
+                confirmEt.setText("")
+                confirmEt.requestFocus()
+                toast("两次输入的新密码不一致")
+                return@setPositiveButton
+            }
+            lifecycleScope.launch {
+                try {
+                    val body = JSONObject().put("newPassword", np)
+                    if (me.hasPassword) body.put("oldPassword", oldEt.text.toString())
+                    Api.post("/auth/password", body)
+                    toast("密码已更新")
+                    refreshMe()
+                } catch (e: Throwable) {
+                    onApiError(e)
                 }
             }
-            .show()
+        }
+        dlg.show()
     }
 
     private fun logout() {

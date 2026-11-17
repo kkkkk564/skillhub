@@ -92,21 +92,24 @@ class DetailActivity : BaseActivity() {
             elevation = 0f
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
-        bar.addView(actionCell(Ico.COPY, "复制") { copyMd() }, lp(dp(78), dp(46)))
-        bar.addView(actionCell(Ico.FLAG, "举报") { reportDialog() }, lp(dp(78), dp(46)))
+        bar.addView(actionCell(Ico.COPY, "复制") { copyMd() }, lp(dp(72), dp(46)))
+        bar.addView(actionCell(Ico.FLAG, "举报") { reportDialog() }, lp(dp(72), dp(46)))
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         val dl = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = roundBg(C.primary, 23)
             isClickable = true
+            minimumWidth = dp(128)
+            setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { downloadMd() }
         }
         dl.addView(com.skillhub.app.ui.IconView(this, Ico.DOWNLOAD, 17, C.white))
         dl.addView(tv("下载 md", 14.5f, C.white, bold = true).apply {
             layoutParams = lp(-2, -2).also { it.leftMargin = dp(7) }
         })
-        bar.addView(dl, lp(dp(150), dp(46)))
+        // 用 wrap_content + 内边距，而不是写死 150dp：写死宽度在 360dp 屏上会把右端圆角挤出父布局被裁掉
+        bar.addView(dl, lp(-2, dp(46)))
         return bar
     }
 
@@ -293,9 +296,9 @@ class DetailActivity : BaseActivity() {
         val d = detail ?: return false
         val me = Session.me
         val isOwner = me != null && d.skill.author.id == me.id
-        val canEdit = isOwner || Session.isAdmin
         val items = ArrayList<String>()
-        if (canEdit) { items.add("编辑"); items.add("删除") }
+        // 编辑 / 删除只属于作者本人；管理员看别人技能时只有审核类入口
+        if (isOwner) { items.add("编辑"); items.add("删除") }
         if (d.skill.status == "published" && !isOwner) items.add("举报")
         if (Session.isAdmin) items.add("管理端查看")
         if (items.isEmpty()) { toast("没有更多操作"); return false }

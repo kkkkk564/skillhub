@@ -29,7 +29,7 @@ docs/
   IMPLEMENTATION.md          实现说明：页面↔接口映射、缺陷复盘、已知限制
   HANDOVER.md                交接与重启步骤
   ACCOUNTS.md                演示账号
-  seed-demo.sql              演示数据（11 条已上架 + 2 条待审核）
+  seed-demo.sql              演示数据（13 条已上架 + 4 条待审核）
 ```
 
 ## 跑起来
