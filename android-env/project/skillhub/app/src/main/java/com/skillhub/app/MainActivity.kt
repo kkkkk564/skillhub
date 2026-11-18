@@ -1,5 +1,8 @@
 package com.skillhub.app
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
@@ -7,6 +10,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -39,13 +43,18 @@ import com.skillhub.app.util.Time
 import kotlinx.coroutines.launch
 import com.skillhub.app.ui.Dlg
 import com.skillhub.app.ui.dropdownMenu
+import kotlin.math.min
 
 class MainActivity : BaseActivity() {
 
+    private lateinit var panelHost: FrameLayout
     private lateinit var feedPanel: LinearLayout
     private lateinit var minePanel: LinearLayout
     private lateinit var pill: NavPill
     private lateinit var fabView: View
+    private var tabAnimator: ValueAnimator? = null
+    private var tabAnimGeneration = 0
+    private var settledTab = 0
     private val loading by lazy { LoadingOverlay(this) }
 
     // ---- 发现 ----
@@ -67,6 +76,10 @@ class MainActivity : BaseActivity() {
     private var minePage = 1
     private var mineHasMore = false
     private var mineLoading = false
+    // 我的页内容只构建一次：切换动画期间不再重建整页，避免掉帧。
+    private var mineLoaded = false
+    private var mineLoadedForToken: String? = null
+    private var minePreloadStarted = false
 
     private var activeTab = 0
 
@@ -75,11 +88,17 @@ class MainActivity : BaseActivity() {
 
         val root = FrameLayout(this).apply { setBackgroundColor(C.bg) }
 
+        // 两页放在同一个宿主里，切换时只在这个宿主内调整层级，
+        // 底部的胶囊导航和 FAB 始终浮在页面之上。
+        panelHost = FrameLayout(this)
         feedPanel = buildFeed()
         minePanel = buildMine()
-        minePanel.visibility = View.GONE
-        root.addView(feedPanel, FrameLayout.LayoutParams(-1, -1))
-        root.addView(minePanel, FrameLayout.LayoutParams(-1, -1))
+        // 非当前页保持 VISIBLE 但 alpha=0：这样它的绘制缓存不会在隐藏时被丢弃，
+        // 反向切换时不用在第一帧重录整页（尤其「发现」的 20 张卡片）。
+        panelHost.addView(feedPanel, FrameLayout.LayoutParams(-1, -1))
+        panelHost.addView(minePanel, FrameLayout.LayoutParams(-1, -1))
+        snapTab(0)
+        root.addView(panelHost, FrameLayout.LayoutParams(-1, -1))
 
         pill = NavPill(this)
         pill.onSelect = { switchTab(it) }
@@ -96,11 +115,22 @@ class MainActivity : BaseActivity() {
         setContentView(root)
 
         loadFeed(reset = true)
+
+        // 首页先落稳，再在后台把「我的」页预构建好；首次切过去时不用再
+        // 现场创建 20 张卡片，动画就不会被主线程的布局/绑定工作打断。
+        window.decorView.postDelayed({
+            if (!minePreloadStarted) {
+                minePreloadStarted = true
+                loadMine(reset = true)
+            }
+        }, 450L)
     }
 
     override fun onResume() {
         super.onResume()
         val dirty = Session.consumeDirty()
+        // 发布 / 编辑 / 删除后「我的」也需要重新取数；先标脏，等切换到该页再加载。
+        if (dirty) mineLoaded = false
         if (activeTab == 1) loadMine(reset = true)
         else if (dirty) {
             loadFeed(reset = true)
@@ -108,11 +138,183 @@ class MainActivity : BaseActivity() {
     }
 
     private fun switchTab(i: Int) {
+        if (i == activeTab) return
+
+        // 如果上一次切换还没跑完，先把它落回「已经稳定显示」的那一页，
+        // 再从干净状态开始新动画，快速连点时也不会出现残影或跳帧。
+        val wasAnimating = tabAnimator != null
+        val from = if (wasAnimating) settledTab else activeTab
+        tabAnimGeneration++
+        tabAnimator?.cancel()
+        tabAnimator = null
+        snapTab(from)
+        settledTab = from
         activeTab = i
-        feedPanel.visibility = if (i == 0) View.VISIBLE else View.GONE
-        minePanel.visibility = if (i == 1) View.VISIBLE else View.GONE
-        fabView.visibility = if (i == 0) View.VISIBLE else View.GONE
-        if (i == 1) loadMine(reset = true)
+        pill.setActive(i)
+
+        // 动画途中又点回起始页：直接落回稳定态，避免同一页同时充当进出两页。
+        if (from == i) {
+            animateFab(i == 0)
+            return
+        }
+
+        animateTab(from, i)
+        animateFab(i == 0)
+        if (i == 1) {
+            // 内容已预构建时不碰「我的」页；确实要取数也等动画落幕后，
+            // 避免网络回包在主线程增删卡片、和动画抢同一帧。
+            val needsLoad = !mineLoaded || mineLoadedForToken != Session.token
+            if (needsLoad) {
+                minePreloadStarted = true
+                panelHost.postDelayed({
+                    if (activeTab == 1 && !mineLoading &&
+                        (!mineLoaded || mineLoadedForToken != Session.token)
+                    ) {
+                        loadMine(reset = true)
+                    }
+                }, 380L)
+            }
+        }
+    }
+
+    /** 把两页瞬间还原到某一页的稳定状态，只在动画开始前使用。 */
+    private fun snapTab(tab: Int) {
+        for (p in arrayOf(feedPanel, minePanel)) {
+            p.alpha = 1f
+            p.translationX = 0f
+            p.scaleX = 1f
+            p.scaleY = 1f
+            p.visibility = View.VISIBLE
+        }
+        // 不隐藏离屏页，只把它变透明：离屏页的绘制缓存因此得以保留，
+        // 下次切回来时第一帧不需要重新录制整页。
+        feedPanel.alpha = if (tab == 0) 1f else 0f
+        minePanel.alpha = if (tab == 1) 1f else 0f
+        // 透明页仍然可见，必须让当前页吃掉空白区域的触摸，避免事件穿透到
+        // 下面那张看不见的页面；同时把离屏页从无障碍树里摘掉。
+        feedPanel.isClickable = tab == 0
+        minePanel.isClickable = tab == 1
+        feedPanel.importantForAccessibility =
+            if (tab == 0) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        minePanel.importantForAccessibility =
+            if (tab == 1) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        panelHost.bringChildToFront(if (tab == 0) feedPanel else minePanel)
+    }
+
+    /**
+     * 共享轴横向切换：新页从右侧滑入并淡入，旧页反向轻移并淡出。
+     * 两页同屏交叉，背景色一致，所以中间不会闪白/闪灰。
+     */
+    private fun animateTab(from: Int, to: Int) {
+        val incoming = if (to == 0) feedPanel else minePanel
+        val outgoing = if (from == 0) feedPanel else minePanel
+        val width = if (panelHost.width > 0) panelHost.width else resources.displayMetrics.widthPixels
+        val dir = if (to > from) 1f else -1f
+        // 位移控制在 52dp 以内：大屏上不会显得夸张，小屏上也有足够的空间感。
+        val travel = min(width * 0.11f, dp(52).toFloat())
+
+        panelHost.bringChildToFront(incoming)
+        incoming.visibility = View.VISIBLE
+        incoming.alpha = 0f
+        incoming.translationX = dir * travel
+        incoming.scaleX = 1f
+        incoming.scaleY = 1f
+
+        outgoing.visibility = View.VISIBLE
+        outgoing.alpha = 1f
+        outgoing.translationX = 0f
+        outgoing.scaleX = 1f
+        outgoing.scaleY = 1f
+
+        // 动画一开始就交换点击/无障碍归属：新页在前景，负责接住空白区域的触摸；
+        // 旧页即使还没完全淡出，也不再响应点击。
+        incoming.isClickable = true
+        outgoing.isClickable = false
+        incoming.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        outgoing.importantForAccessibility =
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+
+        val generation = ++tabAnimGeneration
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 340L
+            // 起步轻快、尾段柔和收住；比线性或 FastOutSlowIn 更有「丝滑」的余韵。
+            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+
+                // 两页内容都很满，直接交叉淡化会糊成双重曝光。
+                // 这里用「先退场、再进场」的 fade-through：旧页先干净地淡出，
+                // 新页随后带着一点位移落位，中间只留极短的同色底。
+                val out = (f / 0.38f).coerceIn(0f, 1f)
+                outgoing.alpha = 1f - out
+                outgoing.translationX = -dir * travel * 0.55f * out
+
+                val inn = ((f - 0.34f) / 0.66f).coerceIn(0f, 1f)
+                incoming.alpha = inn
+                incoming.translationX = dir * travel * (1f - inn)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (generation != tabAnimGeneration) return
+                    incoming.alpha = 1f
+                    incoming.translationX = 0f
+                    incoming.scaleX = 1f
+                    incoming.scaleY = 1f
+
+                    outgoing.alpha = 0f
+                    outgoing.translationX = 0f
+                    outgoing.scaleX = 1f
+                    outgoing.scaleY = 1f
+
+                    incoming.isClickable = true
+                    outgoing.isClickable = false
+                    incoming.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    outgoing.importantForAccessibility =
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+
+                    settledTab = to
+                    tabAnimator = null
+                }
+            })
+        }
+        tabAnimator = animator
+        animator.start()
+    }
+
+    /** FAB 跟着页面一起进退，避免切到「我的」时按钮突然消失。 */
+    private fun animateFab(show: Boolean) {
+        fabView.animate().cancel()
+        if (show) {
+            if (fabView.visibility != View.VISIBLE) {
+                fabView.visibility = View.VISIBLE
+                fabView.alpha = 0f
+                fabView.scaleX = 0.84f
+                fabView.scaleY = 0.84f
+            }
+            fabView.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setStartDelay(70L)
+                .setDuration(250L)
+                .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                .start()
+        } else {
+            fabView.animate()
+                .alpha(0f)
+                .scaleX(0.84f)
+                .scaleY(0.84f)
+                .setDuration(170L)
+                .setInterpolator(PathInterpolator(0.4f, 0f, 1f, 1f))
+                .withEndAction {
+                    // 用 INVISIBLE 而不是 GONE：GONE→VISIBLE 会让根布局重新测量，
+                    // 正好卡在从「我的」切回「发现」的第一帧。
+                    if (activeTab == 1) fabView.visibility = View.INVISIBLE
+                }
+                .start()
+        }
     }
 
     // ------------------------------------------------------------ 公共：顶栏
@@ -136,7 +338,7 @@ class MainActivity : BaseActivity() {
             moreBtn.dropdownMenu(arrayOf("刷新列表", "我的技能与收藏", "设置")) { w ->
                 when (w) {
                     0 -> loadFeed(reset = true)
-                    1 -> { switchTab(1); pill.setActive(1) }
+                    1 -> switchTab(1)
                     2 -> startActivity(Intent(this, SettingsActivity::class.java))
                 }
             }
@@ -417,6 +619,8 @@ class MainActivity : BaseActivity() {
             mineStats.visibility = View.GONE
             mineTabs.visibility = View.GONE
             mineList.addView(emptyView(this, "登录后查看", "我发布的技能、收藏都在这里"))
+            mineLoaded = true
+            mineLoadedForToken = Session.token
             return
         }
         mineStats.visibility = if (Session.isAdmin) View.VISIBLE else View.GONE
@@ -465,6 +669,8 @@ class MainActivity : BaseActivity() {
                     )
                 }
                 minePage++
+                mineLoaded = true
+                mineLoadedForToken = Session.token
             } catch (e: Throwable) {
                 onApiError(e)
             } finally {

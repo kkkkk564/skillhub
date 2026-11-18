@@ -64,6 +64,8 @@ cd android-env/project/skillhub
 adb reverse tcp:8080 tcp:8080
 ```
 
+> 真机联调注意：`adb reverse` 依赖存活的 adb server，adb server 重启或 DSH 会话结束后映射会丢失。若 App 提示网络错误、但 `http://127.0.0.1:8080/health` 正常，先执行 `adb reverse --list`；为空就补 `adb reverse tcp:8080 tcp:8080`。详见 `docs/HANDOVER.md` 第 6 节。
+
 App 内「我的 → 设置 → 后端地址」也可以改。
 
 ### 3. 演示账号

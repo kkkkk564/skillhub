@@ -50,15 +50,33 @@ adb shell am start -n com.skillhub.app/.MainActivity
 6. **测试**：目前零单测/零 UI 测试，登录与发布这两条链路值得补。
 7. `PRD.md` 里 Android 客户端仍标着「⬜ 待开发」，完工后记得更新。
 
-## 5. 未提交的改动（下次开工先看这里）
+## 5. 当前版本与改动（下次开工先看这里）
 
-`git status` 现在有 4 项改动，**都还没 commit**（远端停在 `0575597`）：
+v3 已提交并推送：tag `v3`（远端 `origin/main` 已同步）。当前工作区没有未提交改动。
+
+v3 主要改动：
 
 | 文件 | 内容 |
 | --- | --- |
-| `DetailActivity.kt` | 修「下载 md」右端被裁：底栏三个子项写死宽度加起来 326dp > 屏宽可用 320dp，改成 wrap_content + 内边距 |
-| `md/Markdown.kt` | 修行内加粗：原来只加 span 不去掉 `**`，正文里会露出星号 |
-| `docs/IMPLEMENTATION.md` | 7.1 变更记录（含「透明顶栏试过又回退」） |
-| `docs/shots/detail.png` | 最新详情页截图 |
+| `MainActivity.kt` | 底部「发现 / 我的」双向 fade-through 切换、FAB 进退、预构建「我的」页与绘制缓存优化 |
+| `ui/Widgets.kt` | `NavPill` 改为原地渐变选中色，不再点击重建子 View |
+| `AdminActivity.kt` | 管理端刷新按钮的旋转 / 压暗 / 淡入动效，含最短展示时间与失败回退 |
+| `README.md` / `docs/HANDOVER.md` | 真机 `adb reverse` 失效的排查记录 |
 
 数据层：`docs/seed-demo.sql`（2026-11-18 由 mysqldump 重新生成，13 条 published + 4 条 pending）；演示账号见 `docs/ACCOUNTS.md`（5 个账号，密码都是 `Xxxx12345` 形式）。
+
+## 6. 真机联调：`adb reverse` 会随 adb server 消失（2026-11-18 踩坑）
+
+**现象**：App 一直提示「网络不太好，稍后再试」，「我的」页数据空白；但电脑上 `http://127.0.0.1:8080/health` 正常、MySQL 也正常，很容易误判成接口或登录问题。
+
+**根因**：Android 客户端默认访问 `http://127.0.0.1:8080`，依赖 `adb reverse tcp:8080 tcp:8080` 把手机端口转到电脑。这个映射挂在 adb server 上；DSH 每条命令结束会回收 adb server，映射随之丢失。此时手机访问 `127.0.0.1:8080` 没有监听，所有请求都会失败。
+
+**处理**：
+1. 先让 adb server 常驻（不要加 `-a`，避免把 5037 暴露到局域网）：`adb nodaemon server`
+2. 另开终端补映射：`adb reverse tcp:8080 tcp:8080`
+3. 验证：`adb reverse --list` 必须看到 `UsbFfs tcp:8080 tcp:8080`
+4. 重启 App 或刷新页面。
+
+**排查顺序**：先 `adb devices` + `adb reverse --list`，再看 `http://127.0.0.1:8080/health`；不要在 reverse 为空时怀疑后端。
+
+**会再次触发的情况**：USB 重插、adb server 重启、DSH 会话或后台任务结束。

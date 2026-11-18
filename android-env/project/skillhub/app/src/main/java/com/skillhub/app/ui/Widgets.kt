@@ -1,5 +1,7 @@
 package com.skillhub.app.ui
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -8,6 +10,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -205,6 +208,10 @@ class NavPill(c: Context) : LinearLayout(c) {
     var onSelect: ((Int) -> Unit)? = null
     private var active = 0
     private val items = listOf("发现" to Ico.COMPASS, "我的" to Ico.PERSON)
+    private val icons = ArrayList<IconView>()
+    private val labels = ArrayList<TextView>()
+    private var colorAnimator: ValueAnimator? = null
+    private val argb = ArgbEvaluator()
 
     init {
         orientation = HORIZONTAL
@@ -217,6 +224,8 @@ class NavPill(c: Context) : LinearLayout(c) {
 
     private fun build() {
         removeAllViews()
+        icons.clear()
+        labels.clear()
         for ((i, item) in items.withIndex()) {
             val col = if (i == active) C.text else C.text3
             val cell = LinearLayout(ctx).apply {
@@ -225,16 +234,9 @@ class NavPill(c: Context) : LinearLayout(c) {
                 // 之前这里写了 dp(11) 的上内边距，会把整组往下压 5.5dp，看起来就是偏下。
                 gravity = Gravity.CENTER
                 isClickable = true
-                setOnClickListener {
-                    if (active != i) {
-                        active = i
-                        build()
-                        onSelect?.invoke(i)
-                    }
-                }
             }
-            cell.addView(IconView(ctx, item.second, 23, col))
-            cell.addView(TextView(ctx).apply {
+            val icon = IconView(ctx, item.second, 23, col)
+            val label = TextView(ctx).apply {
                 text = item.first
                 setTextColor(col)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -242,15 +244,48 @@ class NavPill(c: Context) : LinearLayout(c) {
                 gravity = Gravity.CENTER
                 layoutParams = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .also { it.topMargin = dp(4) }
-            })
+            }
+            cell.addView(icon)
+            cell.addView(label)
+            cell.setOnClickListener {
+                if (active != i) {
+                    active = i
+                    tintTo(i)
+                    onSelect?.invoke(i)
+                }
+            }
+            icons.add(icon)
+            labels.add(label)
             addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
+    }
+
+    /** 选中色用 200ms 渐变过去，配合页面切换，导航不会「啪」地跳色。 */
+    private fun tintTo(target: Int) {
+        colorAnimator?.cancel()
+        val start = IntArray(icons.size) { icons[it].tint }
+        val end = IntArray(icons.size) { if (it == target) C.text else C.text3 }
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 200L
+            interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                for (j in icons.indices) {
+                    val color = argb.evaluate(f, start[j], end[j]) as Int
+                    icons[j].tint = color
+                    icons[j].invalidate()
+                    labels[j].setTextColor(color)
+                }
+            }
+        }
+        colorAnimator = animator
+        animator.start()
     }
 
     fun setActive(i: Int) {
         if (active == i) return
         active = i
-        build()
+        tintTo(i)
     }
 }
 
