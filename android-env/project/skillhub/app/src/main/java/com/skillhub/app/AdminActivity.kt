@@ -5,14 +5,12 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.Enums
@@ -25,6 +23,7 @@ import com.skillhub.app.ui.C
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.IconView
 import com.skillhub.app.ui.LoadingOverlay
+import com.skillhub.app.ui.SegmentedTabs
 import com.skillhub.app.ui.SkillCardView
 import com.skillhub.app.ui.badge
 import com.skillhub.app.ui.dp
@@ -34,6 +33,7 @@ import com.skillhub.app.ui.lp
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.skillSquare
+import com.skillhub.app.ui.staggerIn
 import com.skillhub.app.ui.statusStyle
 import com.skillhub.app.ui.tagChip
 import com.skillhub.app.ui.tv
@@ -50,7 +50,7 @@ class AdminActivity : BaseActivity() {
     private var loadingMore = false
     private var job: Job? = null
 
-    private lateinit var tabsRow: LinearLayout
+    private lateinit var tabsRow: SegmentedTabs
     private lateinit var list: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var refreshBtn: FrameLayout
@@ -83,10 +83,12 @@ class AdminActivity : BaseActivity() {
             layoutParams = lp(-2, -2).also { it.topMargin = dp(14) }
         })
 
-        tabsRow = hrow().apply {
-            background = roundBg(C.track, 16)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            layoutParams = lp(-1, dp(44)).also { it.topMargin = dp(14) }
+        // 与「我的」页「我发布的 / 我收藏的」同款分段控件：白滑块平滑平移，不再整块重建
+        tabsRow = SegmentedTabs(this, titles).apply {
+            layoutParams = lp(-1, dp(46)).also { it.topMargin = dp(14) }
+            // 必须显式限定接收者：apply 块内裸写 select 会解析到组件自身的
+            // select，造成 onSelect → select → onSelect 无限递归
+            onSelect = { this@AdminActivity.select(it) }
         }
         col.addView(tabsRow)
 
@@ -109,8 +111,9 @@ class AdminActivity : BaseActivity() {
         setContentView(root)
 
         val tabIndex = intent.getIntExtra("tab", 0).coerceIn(0, 2)
-        renderTabs()
-        select(tabIndex)
+        tab = tabIndex
+        tabsRow.select(tabIndex)
+        reload()
     }
 
     override fun onResume() {
@@ -118,28 +121,9 @@ class AdminActivity : BaseActivity() {
         if (seen) reload() else seen = true
     }
 
-    private fun renderTabs() {
-        tabsRow.removeAllViews()
-        for (i in titles.indices) {
-            val selected = i == tab
-            val t = tv(titles[i], 13.5f, if (selected) C.text else C.text2, bold = selected).apply {
-                gravity = Gravity.CENTER
-                background = if (selected) roundBg(C.card, 13) else null
-                if (selected) elevation = 0f
-                isClickable = true
-                setOnClickListener { select(i) }
-            }
-            tabsRow.addView(t, lp(0, -1, 1f))
-        }
-    }
-
     private fun select(i: Int) {
-        if (i == tab && list.childCount > 0) {
-            renderTabs()
-            return
-        }
+        if (i == tab && list.childCount > 0) return
         tab = i
-        renderTabs()
         reload()
     }
 
@@ -279,6 +263,8 @@ class AdminActivity : BaseActivity() {
             }
             list.addView(card, lp(-1, -2).also { it.bottomMargin = dp(11) })
         }
+        // 与「我的」页一致：切换页签后卡片逐条淡入上移，替代整列直接弹出
+        if (reset && items.isNotEmpty()) list.staggerIn()
     }
 
     override fun onDestroy() {
@@ -332,5 +318,6 @@ class AdminActivity : BaseActivity() {
 
             list.addView(card, lp(-1, -2).also { it.bottomMargin = dp(11) })
         }
+        if (reset && items.isNotEmpty()) list.staggerIn()
     }
 }

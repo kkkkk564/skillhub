@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillHub 底部导航 · 液态玻璃 v3 控制中心风格</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --text:#14161A; --text2:#6B7280; --text3:#9CA3AF;
+  --line:#EDEFF2; --soft:#F1F2F5; --hairline:#E2E5EB;
+  --primary:#4F46E5; --primary-dark:#4338CA; --primary-soft:#EEF0FF;
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.4,.64,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:#E9EBEF;color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+.page{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+.hero h1{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.hero h1 em{font-style:normal;color:var(--primary)}
+.hero .sub{margin-top:8px;font-size:14.5px;color:var(--text2);max-width:780px}
+.principles{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.principle{flex:1;min-width:200px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:16px}
+.principle b{display:block;font-size:14.5px;margin-bottom:4px}
+.principle span{font-size:12.5px;color:var(--text2)}
+.principle .material-icons{font-size:20px;color:var(--primary);vertical-align:-5px;margin-right:6px}
+
+.layout{display:flex;gap:24px;margin-top:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:375px;height:720px;background:var(--bg);border-radius:36px;border:1px solid var(--hairline);position:relative;overflow:hidden;flex-shrink:0}
+.phone-scroll{position:absolute;inset:0;overflow-y:auto;padding:20px 18px 130px;scrollbar-width:none}
+.phone-scroll::-webkit-scrollbar{display:none}
+.topbar{display:flex;align-items:center;margin-bottom:14px}
+.topbar h2{font-size:30px;font-weight:800}
+.topbar .sp{flex:1}
+.icon-btn{width:42px;height:42px;border-radius:50%;background:var(--soft);border:none;display:flex;align-items:center;justify-content:center;color:var(--text);cursor:pointer;margin-left:9px}
+.icon-btn .material-icons{font-size:19px}
+.skill-card{background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:16px;margin-bottom:11px}
+.skill-card .row{display:flex;align-items:center;gap:10px}
+.sq{width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px;flex-shrink:0}
+.skill-card .name{font-size:16px;font-weight:700}
+.skill-card .ver{font-size:10.5px;color:var(--text3)}
+.skill-card .time{margin-left:auto;font-size:12px;color:var(--text3)}
+.skill-card hr{border:none;border-top:1px solid var(--line);margin:11px 0}
+.skill-card .desc{font-size:13.5px;color:#373C44;line-height:21px}
+.skill-card .meta{margin-top:10px;font-size:11.5px;color:var(--text3);text-align:right}
+.color-band{height:64px;border-radius:18px;margin-bottom:11px;display:flex;align-items:center;padding:0 16px;color:#fff;font-size:13px;font-weight:600}
+.glow-row{display:flex;gap:11px;margin-bottom:11px}
+.glow{flex:1;height:88px;border-radius:22px;filter:saturate(1.2)}
+
+/* ---------- v3 烟灰磨砂玻璃导航 ---------- */
+.glass-nav{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:180px;height:58px;border-radius:29px;z-index:10;
+  background:rgba(45,50,62,.45);
+  -webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);
+  border:1px solid rgba(255,255,255,.4);
+  box-shadow:0 8px 24px rgba(20,22,26,.18), inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(255,255,255,.12);
+  transition:transform 260ms var(--ease-spring)}
+.glass-nav.jelly{transform:translateX(-50%) scale(1.04,.93);transition:transform 80ms ease-out}
+.glass-nav::after{content:'';position:absolute;inset:0;border-radius:29px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 50%,transparent 80%)}
+.nav-inner{position:absolute;inset:0;display:flex;z-index:4}
+.sel-pill{position:absolute;top:4px;left:12px;width:66px;height:50px;border-radius:25px;background:#fff;z-index:1;
+  box-shadow:0 2px 8px rgba(0,0,0,.28);
+  transition:transform 320ms var(--ease-spring)}
+.sel-pill.moving{animation:squish 320ms var(--ease-out)}
+@keyframes squish{0%{scale:1 1}45%{scale:1.08 .92}100%{scale:1 1}}
+.nav-cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:rgba(255,255,255,.8);position:relative;z-index:2;transition:color 200ms var(--ease-out)}
+.nav-cell.active{color:var(--primary-dark)}
+.nav-cell .material-icons{font-size:22px;transition:color 200ms var(--ease-out)}
+.nav-cell.active .material-icons{color:var(--primary)}
+.nav-cell span{font-size:10.5px;font-weight:600}
+.nav-cell .tint{position:absolute;inset:3px 5px;border-radius:26px;background:rgba(255,255,255,0);transition:background-color 160ms;pointer-events:none}
+.nav-cell.pressing .tint{background:rgba(255,255,255,.14)}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;transform:scale(0);background:rgba(255,255,255,.3);animation:rip 450ms var(--ease-out) forwards;z-index:5}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+
+/* ---------- v3 紫色玻璃 FAB ---------- */
+.glass-fab{position:absolute;right:20px;bottom:20px;width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,255,255,.45);cursor:pointer;z-index:10;padding:0;
+  background:rgba(79,70,229,.6);
+  -webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:0 8px 24px rgba(67,56,202,.35), inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 0 rgba(255,255,255,.12);
+  color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  transition:transform 260ms var(--ease-spring)}
+.glass-fab::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 50%,transparent 80%)}
+.glass-fab.pressing{transform:scale(.90);transition:transform 80ms ease-out}
+.glass-fab .material-icons{font-size:25px;font-weight:700;position:relative;z-index:2;transition:transform 80ms ease-out}
+.glass-fab.pressing .material-icons{transform:scale(.78)}
+
+/* ---------- 右侧规格 ---------- */
+.specs{flex:1;min-width:320px;display:flex;flex-direction:column;gap:16px}
+.spec-card{background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:20px}
+.spec-card h3{font-size:16px;font-weight:800;margin-bottom:12px}
+.spec-card p{font-size:13px;color:var(--text2)}
+.spec-card p b{color:var(--text)}
+.spec-card code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--primary)}
+.layer{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.layer:last-child{border-bottom:none}
+.layer .chip{width:44px;height:28px;border-radius:8px;flex-shrink:0}
+.layer b{font-size:13px}
+.layer span{color:var(--text3);font-size:12px;display:block}
+.tokens{margin-top:28px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:24px}
+.tokens h2{font-size:18px;font-weight:800;margin-bottom:16px}
+.token-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.token{background:var(--bg);border-radius:14px;padding:14px}
+.token b{font-size:13px;display:block}
+.token code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--primary);display:block;margin-top:4px}
+.token span{font-size:11.5px;color:var(--text3);display:block;margin-top:4px}
+.hint{font-size:12px;color:var(--text3);text-align:center;margin-top:10px}
+.hint .material-icons{font-size:14px;vertical-align:-3px}
+.footer{margin-top:24px;font-size:12px;color:var(--text3);text-align:center}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hero">
+    <h1>底部导航 · <em>液态玻璃 v3 控制中心风格</em></h1>
+    <p class="sub">参考你给的控制中心截图换风格：不再追求「极透 + 折射」，而是<b>烟灰磨砂玻璃</b>——背景糊成彩色光斑从玻璃里渗出来、软亮边、顶部一道柔光、白色图标；选中态是<b>白色实心圆底 + 靛蓝图标</b>（截图里蓝牙/WLAN 的语言）。安静、润、不晃。把彩色内容滚到导航下面看光斑渗出。</p>
+    <div class="principles">
+      <div class="principle"><b><span class="material-icons">blur_on</span>色块渗光</b><span>blur 20px 把背景糊成光斑，颜色透玻璃渗出——要的是「氛围」不是「字影」。</span></div>
+      <div class="principle"><b><span class="material-icons">circle</span>烟灰底</b><span>rgba(45,50,62,.45) 烟灰罩染：浅纸面上压得住、白字读得清，一眼就是导航。</span></div>
+      <div class="principle"><b><span class="material-icons">radio_button_checked</span>白胶囊选中</b><span>选中 = 白色胶囊把图标 + 文字一起包进去，两者同变靛蓝；未选中白图标白字坐玻璃上，不挡字。</span></div>
+      <div class="principle"><b><span class="material-icons">wb_twilight</span>顶部柔光</b><span>只有一道自上而下的软渐变光 + 软亮边。无折射、无色散、无游走光。</span></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="phone">
+        <div class="phone-scroll" id="phoneScroll">
+          <div class="topbar"><h2>发现</h2><div class="sp"></div><button class="icon-btn"><span class="material-icons">search</span></button><button class="icon-btn"><span class="material-icons">more_vert</span></button></div>
+          <div class="skill-card"><div class="row"><div class="sq" style="background:#E7EDFB;color:#5B8DEF">周</div><span class="name">周报生成器</span><span class="ver">v1.2.0</span><span class="time">2 小时前</span></div><hr><div class="desc">把一周的零散记录整理成结构化周报，自动提炼亮点与风险项，支持自定义模板。</div><div class="meta">小林 · 128 次使用</div></div>
+          <div class="glow-row"><div class="glow" style="background:radial-gradient(circle at 30% 30%,#34D399,#065F46)"></div><div class="glow" style="background:radial-gradient(circle at 70% 40%,#F87171,#7F1D1D)"></div><div class="glow" style="background:radial-gradient(circle at 50% 60%,#60A5FA,#1E3A8A)"></div></div>
+          <div class="skill-card"><div class="row"><div class="sq" style="background:#FDEEDC;color:#F2994A">译</div><span class="name">翻译润色</span><span class="ver">v2.0.1</span><span class="time">5 小时前</span></div><hr><div class="desc">中英互译后按目标语境润色，保留术语一致性，支持正式/口语两种语气。</div><div class="meta">张伟 · 86 次使用</div></div>
+          <div class="color-band" style="background:linear-gradient(135deg,#4F46E5,#9B51E0)">靛蓝渐变 · 滚到玻璃下看渗光</div>
+          <div class="skill-card"><div class="row"><div class="sq" style="background:#E4F5EA;color:#27AE60">提</div><span class="name">提交信息规范</span><span class="ver">v1.0.3</span><span class="time">昨天</span></div><hr><div class="desc">按 Conventional Commits 生成提交信息，自动识别改动类型与作用域。</div><div class="meta">陈默 · 54 次使用</div></div>
+          <div class="glow-row"><div class="glow" style="background:radial-gradient(circle at 40% 30%,#FBBF24,#92400E)"></div><div class="glow" style="background:radial-gradient(circle at 60% 60%,#A78BFA,#4C1D95)"></div></div>
+          <div class="skill-card"><div class="row"><div class="sq" style="background:#F3E8FD;color:#9B51E0">简</div><span class="name">简历优化</span><span class="ver">v1.1.0</span><span class="time">2 天前</span></div><hr><div class="desc">按目标岗位 JD 重写简历要点，量化成果，控制在一页以内。</div><div class="meta">林舒 · 41 次使用</div></div>
+          <div class="skill-card"><div class="row"><div class="sq" style="background:#E0F2FB;color:#2D9CDB">数</div><span class="name">数据清洗</span><span class="ver">v0.9.2</span><span class="time">3 天前</span></div><hr><div class="desc">识别 CSV 里的缺失值与异常值，给出清洗建议与可执行脚本。</div><div class="meta">小林 · 37 次使用</div></div>
+        </div>
+        <div class="glass-nav" id="glassNav">
+          <div class="nav-inner">
+            <div class="sel-pill" id="selCircle"></div>
+            <div class="nav-cell active" data-i="0"><span class="tint"></span><span class="material-icons">explore</span><span>发现</span></div>
+            <div class="nav-cell" data-i="1"><span class="tint"></span><span class="material-icons">person</span><span>我的</span></div>
+          </div>
+        </div>
+        <button class="glass-fab" id="glassFab"><span class="material-icons">add</span></button>
+      </div>
+      <div class="hint"><span class="material-icons">touch_app</span> 滚动看彩色光斑渗过玻璃 · 点「我的」看白胶囊流过去 · 按住看果冻形变</div>
+    </div>
+
+    <div class="specs">
+      <div class="spec-card">
+        <h3>从截图提取的四件事</h3>
+        <div class="layer"><div class="chip" style="background:rgba(45,50,62,.45);backdrop-filter:blur(6px)"></div><div><b>烟灰磨砂底</b><span>灰罩染 + 强模糊，背景成光斑；不是透明亚克力</span></div></div>
+        <div class="layer"><div class="chip" style="background:linear-gradient(180deg,rgba(120,126,140,.9),rgba(120,126,140,.5));border:1px solid rgba(255,255,255,.6)"></div><div><b>软亮边 + 顶部柔光</b><span>1px 白 40% 边 + 自上而下软渐变，无锐利高光</span></div></div>
+        <div class="layer"><div class="chip" style="background:#fff;border-radius:14px;box-shadow:0 2px 6px rgba(0,0,0,.3)"></div><div><b>白底 = 激活</b><span>截图是圆底包图标；导航有文字，改为胶囊把图标+文字一起包住，同变靛蓝</span></div></div>
+        <div class="layer"><div class="chip" style="background:radial-gradient(circle at 35% 35%,#34D399,#065F46)"></div><div><b>彩色光斑背景</b><span>玻璃的润来自背后有颜色；浅纸面要靠内容色块补</span></div></div>
+      </div>
+      <div class="spec-card">
+        <h3>与 v2 的取舍</h3>
+        <p><b>去掉</b>：边缘折射（水波感来源）、色散、斜向光泽、字影可辨。<b>换上</b>：blur 20px 色块渗光、烟灰罩染、白圆选中。<b>保留</b>：果冻按压、接触阴影、弹簧流动。v3 在 Android 上反而更好落地——纯模糊 + 渐变，不需要位移着色器。</p>
+      </div>
+      <div class="spec-card">
+        <h3>浅纸面上的可读性</h3>
+        <p>截图是深色壁纸，白字天然清楚。SkillHub 是浅灰纸面，所以罩染用<b>烟灰 45%</b> 把玻璃压到中深灰——白图标白字才站得住，导航也一眼可认。FAB 同工艺换靛蓝 60% 罩染，白加号。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tokens">
+    <h2>v3 材质参数</h2>
+    <div class="token-grid">
+      <div class="token"><b>导航基底</b><code>rgba(45,50,62,.45) · blur 20px · sat 140%</code><span>烟灰磨砂，色块渗光</span></div>
+      <div class="token"><b>软亮边</b><code>1px 白 40% + 内顶 35% / 内底 12%</code><span>软边不锐利</span></div>
+      <div class="token"><b>顶部柔光</b><code>180° 白 20% → 5% → 透明</code><span>唯一的光，安静</span></div>
+      <div class="token"><b>选中白胶囊</b><code>66×50dp 圆角25 · 图标+文字同靛蓝 · 320ms 弹簧</code><span>包裹整组，不挡字</span></div>
+      <div class="token"><b>未选中</b><code>白 80% 图标 + 白 80% 文字 600</code><span>烟灰底上清晰</span></div>
+      <div class="token"><b>FAB</b><code>靛蓝 60% · blur 20px · 同款边光</code><span>白加号，蓄墨保留</span></div>
+      <div class="token"><b>接触阴影</b><code>0 8px 24px 墨 18%</code><span>仅玻璃层</span></div>
+      <div class="token"><b>果冻按压</b><code>scale(1.04,.93) · 80/260ms</code><span>沿用 v2</span></div>
+    </div>
+  </div>
+
+  <div class="footer">SkillHub 液态玻璃 v3 · 风格参考：用户提供的控制中心截图 · 配套文档「底部导航液态玻璃设计方案.md」</div>
+</div>
+
+<script>
+var nav = document.getElementById('glassNav');
+var sel = document.getElementById('selCircle');
+var cells = nav.querySelectorAll('.nav-cell');
+var scroll = document.getElementById('phoneScroll');
+
+cells.forEach(function(cell){
+  cell.addEventListener('click', function(){
+    var i = +cell.getAttribute('data-i');
+    cells.forEach(function(c,j){ c.classList.toggle('active', j===i); });
+    sel.style.transform = 'translateX(' + (i*90) + 'px)';
+    sel.classList.remove('moving'); void sel.offsetWidth; sel.classList.add('moving');
+  });
+  cell.addEventListener('pointerdown', function(e){
+    cell.classList.add('pressing');
+    nav.classList.add('jelly');
+    var rect = cell.getBoundingClientRect();
+    var cx = e.clientX-rect.left, cy = e.clientY-rect.top;
+    var r = Math.max(Math.hypot(cx,cy),Math.hypot(rect.width-cx,cy),Math.hypot(cx,rect.height-cy),Math.hypot(rect.width-cx,rect.height-cy));
+    var s = document.createElement('span');
+    s.className='ripple';
+    s.style.width=s.style.height=(r*2)+'px';
+    s.style.left=(cx-r)+'px'; s.style.top=(cy-r)+'px';
+    cell.appendChild(s);
+    setTimeout(function(){s.remove();},500);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
+    cell.addEventListener(ev, function(){ cell.classList.remove('pressing'); nav.classList.remove('jelly'); });
+  });
+});
+
+var fab=document.getElementById('glassFab');
+fab.addEventListener('pointerdown',function(){fab.classList.add('pressing');});
+['pointerup','pointerleave','pointercancel'].forEach(function(ev){
+  fab.addEventListener(ev,function(){fab.classList.remove('pressing');});
+});
+</script>
+</body>
+</html>

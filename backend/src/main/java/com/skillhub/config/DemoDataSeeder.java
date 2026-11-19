@@ -12,8 +12,6 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
 /**
  * 演示数据。仅当 app.seed.enabled=true 且库里一个用户都没有时才写入，避免覆盖真实数据。
  * <p>账号：admin@skillhub.local / Admin12345（管理员），demo@skillhub.local / Demo12345（普通作者）。</p>

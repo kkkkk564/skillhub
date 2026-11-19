@@ -79,10 +79,6 @@ public class TokenService {
         jdbc.update("DELETE FROM sessions WHERE user_id = ?", userId);
     }
 
-    public void purgeExpired() {
-        jdbc.update("DELETE FROM sessions WHERE expires_at < ?", Times.now());
-    }
-
     private static String newToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);

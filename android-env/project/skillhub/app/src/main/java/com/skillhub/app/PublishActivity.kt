@@ -8,7 +8,6 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -26,10 +25,10 @@ import com.skillhub.app.ui.LoadingOverlay
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.tv
-import com.skillhub.app.ui.vcol
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import com.skillhub.app.ui.Dlg
@@ -147,6 +146,7 @@ version: 1.0.0
             background = roundBg(C.primary, 23)
             isClickable = true
             setOnClickListener { submit() }
+            pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 23f)
         }
         bottom.addView(submit, lp(dp(150), dp(50)))
         root.addView(bottom)

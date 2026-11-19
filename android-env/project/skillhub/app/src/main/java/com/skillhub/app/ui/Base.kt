@@ -6,7 +6,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.skillhub.app.LoginActivity
 import com.skillhub.app.net.ApiException
@@ -20,7 +19,7 @@ open class BaseActivity : AppCompatActivity() {
     }
 
     fun toast(msg: String) {
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        motionToast(msg)
     }
 
     /** 统一错误处理：401 清票去登录，其余弹后端中文 message */
@@ -71,7 +70,7 @@ fun emptyView(act: AppCompatActivity, title: String, sub: String = ""): LinearLa
         gravity = android.view.Gravity.CENTER_HORIZONTAL
         setPadding(dp(30), dp(56), dp(30), dp(40))
     }
-    col.addView(IconView(act, Ico.COMPASS, 40, 0xFFC7CBD3.toInt()))
+    col.addView(IconView(act, Ico.COMPASS, 40, 0xFFC7CBD3.toInt()).apply { popIn() })
     col.addView(act.tv(title, 15f, 0xFF6B7280.toInt(), bold = true).apply {
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -99,4 +98,5 @@ fun primaryBtn(act: AppCompatActivity, label: String, h: Int = 52, onTap: () -> 
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(h))
         isClickable = true
         setOnClickListener { onTap() }
+        pressable(scale = 0.96f, ink = Ink.onDark, radiusDp = h / 2f)
     }

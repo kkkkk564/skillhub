@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +13,6 @@ import android.provider.MediaStore
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -26,7 +24,6 @@ import com.skillhub.app.net.Api
 import com.skillhub.app.net.Enums
 import com.skillhub.app.net.SkillDetail
 import com.skillhub.app.net.s
-import com.skillhub.app.net.sOrNull
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
 import com.skillhub.app.ui.C
@@ -37,9 +34,9 @@ import com.skillhub.app.ui.badge
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
-import com.skillhub.app.ui.tagChip
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
@@ -57,6 +54,10 @@ class DetailActivity : BaseActivity() {
     private lateinit var content: LinearLayout
     private lateinit var starBtn: FrameLayout
     private lateinit var actionBar: LinearLayout
+    private lateinit var dlBtn: LinearLayout
+    private lateinit var dlIcon: com.skillhub.app.ui.IconView
+    private lateinit var dlLabel: TextView
+    private var dlBusy = false
     private val loading by lazy { LoadingOverlay(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,7 +96,7 @@ class DetailActivity : BaseActivity() {
         bar.addView(actionCell(Ico.COPY, "复制") { copyMd() }, lp(dp(72), dp(46)))
         bar.addView(actionCell(Ico.FLAG, "举报") { reportDialog() }, lp(dp(72), dp(46)))
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-        val dl = LinearLayout(this).apply {
+        dlBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = roundBg(C.primary, 23)
@@ -104,13 +105,54 @@ class DetailActivity : BaseActivity() {
             setPadding(dp(16), 0, dp(16), 0)
             setOnClickListener { downloadMd() }
         }
-        dl.addView(com.skillhub.app.ui.IconView(this, Ico.DOWNLOAD, 17, C.white))
-        dl.addView(tv("下载 md", 14.5f, C.white, bold = true).apply {
+        dlIcon = com.skillhub.app.ui.IconView(this, Ico.DOWNLOAD, 17, C.white)
+        dlBtn.addView(dlIcon)
+        dlLabel = tv("下载 md", 14.5f, C.white, bold = true).apply {
             layoutParams = lp(-2, -2).also { it.leftMargin = dp(7) }
-        })
+        }
+        dlBtn.addView(dlLabel)
+        dlBtn.pressable(scale = 0.94f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 23f)
         // 用 wrap_content + 内边距，而不是写死 150dp：写死宽度在 360dp 屏上会把右端圆角挤出父布局被裁掉
-        bar.addView(dl, lp(-2, dp(46)))
+        bar.addView(dlBtn, lp(-2, dp(46)))
         return bar
+    }
+
+    /** 下载中：箭头 2dp 上下浮动 */
+    private fun startDlBob() {
+        dlIcon.animate().cancel()
+        dlIcon.translationY = 0f
+        dlIcon.animate().translationY(-dp(2).toFloat()).setDuration(350)
+            .withEndAction {
+                if (dlBusy) dlIcon.animate().translationY(dp(2).toFloat()).setDuration(350)
+                    .withEndAction { if (dlBusy) startDlBob() }.start()
+            }.start()
+    }
+
+    /** 下载成功：按钮转绿 + 箭头换对勾，1.4s 后还原 */
+    private fun dlSuccess() {
+        dlIcon.animate().cancel()
+        dlIcon.translationY = 0f
+        dlIcon.ico = Ico.CHECK
+        dlIcon.invalidate()
+        dlLabel.text = "已保存"
+        (dlBtn.background as? android.graphics.drawable.RippleDrawable)?.let { rd ->
+            (rd.getDrawable(0) as? android.graphics.drawable.GradientDrawable)?.setColor(C.ok)
+        }
+        dlBtn.postDelayed({
+            dlIcon.ico = Ico.DOWNLOAD
+            dlIcon.invalidate()
+            dlLabel.text = "下载 md"
+            (dlBtn.background as? android.graphics.drawable.RippleDrawable)?.let { rd ->
+                (rd.getDrawable(0) as? android.graphics.drawable.GradientDrawable)?.setColor(C.primary)
+            }
+            dlBusy = false
+        }, 1400)
+    }
+
+    private fun dlReset() {
+        dlIcon.animate().cancel()
+        dlIcon.translationY = 0f
+        dlBusy = false
     }
 
     private fun actionCell(ico: Ico, label: String, onTap: () -> Unit): LinearLayout {
@@ -124,6 +166,7 @@ class DetailActivity : BaseActivity() {
         cell.addView(tv(label, 10.5f, C.text2).apply {
             layoutParams = lp(-2, -2).also { it.topMargin = dp(3) }
         })
+        cell.pressable(scale = 1f, radiusDp = 12f)
         return cell
     }
 
@@ -224,6 +267,15 @@ class DetailActivity : BaseActivity() {
                 if (fav) Api.delete("/skills/$id/favorite") else Api.post("/skills/$id/favorite")
                 detail = d.copy(skill = d.skill.copy(favorited = !fav))
                 render(detail!!)
+                if (!fav) {
+                    starBtn.animate().scaleX(1.25f).scaleY(1.25f).setDuration(150)
+                        .setInterpolator(com.skillhub.app.ui.Motion.smooth)
+                        .withEndAction {
+                            starBtn.animate().scaleX(1f).scaleY(1f).setDuration(150)
+                                .setInterpolator(com.skillhub.app.ui.Motion.spring).start()
+                        }.start()
+                    com.skillhub.app.ui.favBurst(starBtn)
+                }
                 toast(if (fav) "已取消收藏" else "已收藏")
             } catch (e: Throwable) {
                 onApiError(e)
@@ -250,13 +302,18 @@ class DetailActivity : BaseActivity() {
 
     private fun downloadMd() {
         val d = detail ?: return
+        if (dlBusy) return
+        dlBusy = true
+        startDlBob()
         lifecycleScope.launch {
             try {
                 val (text, name) = Api.rawText("/skills/$id/raw")
                 val file = saveToDownloads(name, text)
+                dlSuccess()
                 toast("已保存到 " + (file?.path ?: "下载目录"))
                 markUsed()
             } catch (e: Throwable) {
+                dlReset()
                 onApiError(e)
             }
         }

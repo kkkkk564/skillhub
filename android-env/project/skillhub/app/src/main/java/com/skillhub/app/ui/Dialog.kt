@@ -1,17 +1,14 @@
 package com.skillhub.app.ui
 
-import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Color
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.WindowManager
 import android.widget.EditText
@@ -19,13 +16,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.skillhub.app.ui.C
-import com.skillhub.app.ui.dp
-import com.skillhub.app.ui.dpf
-import com.skillhub.app.ui.lp
-import com.skillhub.app.ui.roundBg
-import com.skillhub.app.ui.tv
-import com.skillhub.app.ui.vcol
 
 /**
  * 项目统一弹窗：白色 22dp 圆角卡片、无标题分割线、底部实心胶囊主按钮 + 文字次按钮，
@@ -99,7 +89,8 @@ class Dlg private constructor(private val ctx: Context) {
         card.scaleX = 0.94f
         card.scaleY = 0.94f
         d.setOnShowListener {
-            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160).start()
+            card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(160)
+                .setInterpolator(Motion.smooth).start()
         }
         // 关键：按钮的点击回调里用的是 currentDialog?.dismiss()，
         // 之前这个字段声明了却从没赋值 → 所有按钮点了都没反应（弹窗关不掉）。
@@ -174,6 +165,7 @@ class Dlg private constructor(private val ctx: Context) {
                         currentDialog?.dismiss()
                     }
                 }
+                pressable(scale = 1f, ink = Ink.neutral, radiusDp = 12f)
             }
             if (singleChoice) {
                 row.addView(radioDot(ctx, i == checked), LinearLayout.LayoutParams(dp(20), dp(20)))
@@ -221,6 +213,7 @@ class Dlg private constructor(private val ctx: Context) {
                     negListener?.onClick(currentDialog, DialogInterface.BUTTON_NEGATIVE)
                     currentDialog?.dismiss()
                 }
+                pressable(scale = 1f, ink = Ink.neutral, radiusDp = 22f)
             }
             bar.addView(neg, LinearLayout.LayoutParams(-2, dp(44)))
         }
@@ -245,6 +238,11 @@ class Dlg private constructor(private val ctx: Context) {
                     posListener?.onClick(currentDialog, DialogInterface.BUTTON_POSITIVE)
                     if (!vetoed) currentDialog?.dismiss()
                 }
+                when (posStyle) {
+                    STYLE_DANGER -> pressable(scale = 0.96f, ink = Ink.onDark, radiusDp = 22f)
+                    STYLE_TEXT -> pressable(scale = 1f, ink = Ink.primary, radiusDp = 22f)
+                    else -> pressable(scale = 0.96f, ink = Ink.onDark, radiusDp = 22f)
+                }
             }
             pos.minWidth = dp(88)
             bar.addView(pos, LinearLayout.LayoutParams(-2, dp(44)))
@@ -266,10 +264,6 @@ class Dlg private constructor(private val ctx: Context) {
                 setColor(C.primary)
             }
         }, FrameLayout.LayoutParams(dp(9), dp(9), Gravity.CENTER))
-    }
-
-    init {
-        // singleChoice 在 setSingleChoiceItems 里被置位
     }
 
     private fun dp(v: Int) = com.skillhub.app.ui.dp(v)

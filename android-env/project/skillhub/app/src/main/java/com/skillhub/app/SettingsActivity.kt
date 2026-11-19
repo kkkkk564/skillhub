@@ -6,18 +6,14 @@ import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
 import com.skillhub.app.net.Me
-import com.skillhub.app.net.obj
-import com.skillhub.app.net.s
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
 import com.skillhub.app.ui.C
@@ -26,6 +22,7 @@ import com.skillhub.app.ui.avatar
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.tv
@@ -141,6 +138,7 @@ class SettingsActivity : BaseActivity() {
                 Session.baseUrl = v
                 toast("已保存，重新进入页面生效")
             }
+            pressable(scale = 0.94f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 12f)
         }, lp(dp(64), dp(44)).also { it.leftMargin = dp(10) })
         serverCard.addView(sRow)
         body.addView(serverCard, lp(-1, -2).also { it.topMargin = dp(12) })
@@ -151,6 +149,7 @@ class SettingsActivity : BaseActivity() {
                 background = roundBg(C.dangerSoft, 14)
                 isClickable = true
                 setOnClickListener { logout() }
+                pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.danger, radiusDp = 14f)
             }, lp(-1, dp(50)).also { it.topMargin = dp(20) })
         } else {
             body.addView(tv("去登录", 15f, C.white, bold = true).apply {
@@ -158,6 +157,7 @@ class SettingsActivity : BaseActivity() {
                 background = roundBg(C.primary, 25)
                 isClickable = true
                 setOnClickListener { startActivity(Intent(this@SettingsActivity, LoginActivity::class.java)) }
+                pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 25f)
             }, lp(-1, dp(50)).also { it.topMargin = dp(20) })
         }
 
@@ -189,9 +189,14 @@ class SettingsActivity : BaseActivity() {
         row.addView(tv(label, 14.5f, C.text, bold = true))
         row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         row.addView(tv(value, 13f, color))
-        row.addView(com.skillhub.app.ui.IconView(this, Ico.BACK, 16, C.text3).apply {
+        val arrow = com.skillhub.app.ui.IconView(this, Ico.BACK, 16, C.text3).apply {
             rotation = 180f
             layoutParams = lp(dp(16), dp(16)).also { it.leftMargin = dp(6) }
+        }
+        row.addView(arrow)
+        row.pressable(scale = 1f, radiusDp = 18f, onRelease = {
+            arrow.animate().translationX(dp(2).toFloat()).setDuration(120)
+                .withEndAction { arrow.animate().translationX(0f).setDuration(120).start() }.start()
         })
         return row
     }

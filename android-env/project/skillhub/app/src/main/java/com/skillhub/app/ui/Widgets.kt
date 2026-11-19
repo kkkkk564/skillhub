@@ -1,5 +1,6 @@
 package com.skillhub.app.ui
 
+import android.annotation.SuppressLint
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
@@ -37,6 +38,7 @@ fun Context.roundBtn(
         f.isClickable = true
         f.setOnClickListener { onClick() }
     }
+    f.pressable(scale = 0.88f, radiusDp = sizeDp / 2f)
     return f
 }
 
@@ -64,6 +66,7 @@ fun Context.chip(text: String, selected: Boolean = false, h: Int = 32, onTap: ((
         if (onTap != null) {
             isClickable = true
             setOnClickListener { onTap() }
+            pressable(scale = 0.94f, radiusDp = h / 2f)
         }
     }
 }
@@ -157,9 +160,10 @@ class SkillCardView(c: Context) : LinearLayout(c) {
 
     init {
         orientation = VERTICAL
-        background = roundBg(C.card, 18)
+        background = roundBg(C.card, 18, 1, C.hairline)
         elevation = 0f
         setPadding(dp(16), dp(16), dp(16), dp(16))
+        pressable(scale = 0.985f, radiusDp = 18f, borderPress = true)
     }
 
     fun bind(s: Skill, showStatus: Boolean = false, subLine: String? = null) {
@@ -201,7 +205,7 @@ class SkillCardView(c: Context) : LinearLayout(c) {
 
 // ---------------------------------------------------------------- 底部胶囊导航
 
-class NavPill(c: Context) : LinearLayout(c) {
+class NavPill(c: Context) : FrameLayout(c) {
 
     private val ctx: Context get() = context
 
@@ -213,37 +217,50 @@ class NavPill(c: Context) : LinearLayout(c) {
     private var colorAnimator: ValueAnimator? = null
     private val argb = ArgbEvaluator()
 
-    init {
-        orientation = HORIZONTAL
-        background = roundBg(C.card, 29, 1, C.hairline)
-        elevation = 0f
-        layoutParams = FrameLayout.LayoutParams(dp(180), dp(58), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            .also { it.bottomMargin = dp(20) }
-        build()
+    private val glass = GlassLayer(ctx, Glass.navTint, 29f, Glass.navShadow, Glass.navRim)
+    // 磨砂浅底上白胶囊会隐形：选中改靛蓝浅胶囊 + 靛蓝图标文字
+    private val selPill = View(ctx).apply {
+        background = roundBg(C.primarySoft, 25)
+    }
+    private val row = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
     }
 
-    private fun build() {
-        removeAllViews()
-        icons.clear()
-        labels.clear()
+    private val inactiveIcon = C.text2
+    private val inactiveText = C.text2
+
+    init {
+        // 外扩 36dp 画接触阴影，视觉本体仍是 180×58、底部 20dp
+        layoutParams = FrameLayout.LayoutParams(dp(252), dp(130), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            .also { it.bottomMargin = dp(-16) }
+        addView(glass, LayoutParams(-1, -1))
+        addView(selPill, LayoutParams(dp(66), dp(50)).also { it.leftMargin = dp(48); it.topMargin = dp(40) })
+        addView(row, LayoutParams(dp(180), dp(58)).also { it.leftMargin = dp(36); it.topMargin = dp(36) })
+        buildCells()
+        post { layoutSel(false) }
+    }
+
+    fun attachContent(root: View, activity: android.app.Activity? = null) = glass.attach(root, activity)
+    fun markContentDirty() = glass.markContentDirty()
+
+    private fun buildCells() {
         for ((i, item) in items.withIndex()) {
-            val col = if (i == active) C.text else C.text3
+            val col = if (i == active) C.primary else inactiveIcon
             val cell = LinearLayout(ctx).apply {
-                orientation = VERTICAL
-                // 上下都不留 padding：靠 gravity=CENTER 让「图标 + 文字」这一组整体垂直居中。
-                // 之前这里写了 dp(11) 的上内边距，会把整组往下压 5.5dp，看起来就是偏下。
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
             }
-            val icon = IconView(ctx, item.second, 23, col)
+            val icon = IconView(ctx, item.second, 22, col)
             val label = TextView(ctx).apply {
                 text = item.first
-                setTextColor(col)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(if (i == active) C.primaryDark else inactiveText)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                setTypeface(typeface, Typeface.BOLD)
                 includeFontPadding = false
                 gravity = Gravity.CENTER
                 layoutParams = lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .also { it.topMargin = dp(4) }
+                    .also { it.topMargin = dp(3) }
             }
             cell.addView(icon)
             cell.addView(label)
@@ -251,30 +268,72 @@ class NavPill(c: Context) : LinearLayout(c) {
                 if (active != i) {
                     active = i
                     tintTo(i)
+                    layoutSel(true)
                     onSelect?.invoke(i)
                 }
             }
+            attachJelly(cell)
             icons.add(icon)
             labels.add(label)
-            addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         }
     }
 
-    /** 选中色用 200ms 渐变过去，配合页面切换，导航不会「啪」地跳色。 */
+    /** 玻璃不被压扁但会被按颤：整片果冻形变 + 该格擦亮 */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachJelly(cell: View) {
+        cell.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (!Motion.reduced(ctx)) {
+                        animate().cancel()
+                        scaleX = 1.04f; scaleY = 0.93f
+                    }
+                    cell.background = roundBg(Color.argb(20, 20, 22, 26), 26)
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    cell.background = null
+                    if (!Motion.reduced(ctx)) {
+                        animate().cancel()
+                        animate().scaleX(1f).scaleY(1f)
+                            .setDuration(Motion.RELEASE_MS).setInterpolator(Motion.spring).start()
+                    } else {
+                        scaleX = 1f; scaleY = 1f
+                    }
+                }
+            }
+            false
+        }
+    }
+
+    private fun layoutSel(animate: Boolean) {
+        val target = (dp(48) + active * dp(90)).toFloat()
+        if (animate && !Motion.reduced(ctx)) {
+            selPill.animate().x(target).setDuration(320).setInterpolator(Motion.spring)
+                .withEndAction { selPill.scaleX = 1f; selPill.scaleY = 1f }.start()
+            selPill.scaleX = 1.08f; selPill.scaleY = 0.92f
+            selPill.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(Motion.smooth).start()
+        } else {
+            selPill.x = target
+        }
+    }
+
+    /** 选中色用 200ms 渐变过去：选中靛蓝坐浅胶囊，未选中深灰坐磨砂。 */
     private fun tintTo(target: Int) {
         colorAnimator?.cancel()
-        val start = IntArray(icons.size) { icons[it].tint }
-        val end = IntArray(icons.size) { if (it == target) C.text else C.text3 }
+        val startI = IntArray(icons.size) { icons[it].tint }
+        val startL = IntArray(labels.size) { labels[it].currentTextColor }
+        val endI = IntArray(icons.size) { if (it == target) C.primary else inactiveIcon }
+        val endL = IntArray(labels.size) { if (it == target) C.primaryDark else inactiveText }
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 200L
             interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
             addUpdateListener { va ->
                 val f = va.animatedValue as Float
                 for (j in icons.indices) {
-                    val color = argb.evaluate(f, start[j], end[j]) as Int
-                    icons[j].tint = color
+                    icons[j].tint = argb.evaluate(f, startI[j], endI[j]) as Int
                     icons[j].invalidate()
-                    labels[j].setTextColor(color)
+                    labels[j].setTextColor(argb.evaluate(f, startL[j], endL[j]) as Int)
                 }
             }
         }
@@ -286,21 +345,68 @@ class NavPill(c: Context) : LinearLayout(c) {
         if (active == i) return
         active = i
         tintTo(i)
+        layoutSel(true)
     }
 }
 
-fun Context.fab(iconDp: Int = 25, sizeDp: Int = 58, onClick: () -> Unit): FrameLayout {
+fun Context.fab(iconDp: Int = 25, sizeDp: Int = 58, activity: android.app.Activity? = null, onClick: () -> Unit): FrameLayout {
+    // 靛蓝磨砂：外扩 36dp 画淡紫接触阴影，视觉本体 58dp、右下 20dp
     val f = FrameLayout(this).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(C.primary)
-        }
-        elevation = 0f
-        layoutParams = FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp), Gravity.BOTTOM or Gravity.END)
-            .also { it.rightMargin = dp(20); it.bottomMargin = dp(20) }
+        layoutParams = FrameLayout.LayoutParams(dp(sizeDp + 72), dp(sizeDp + 72), Gravity.BOTTOM or Gravity.END)
+            .also { it.rightMargin = dp(-16); it.bottomMargin = dp(-16) }
         isClickable = true
-        setOnClickListener { onClick() }
     }
-    f.addView(IconView(this, Ico.PLUS, iconDp, C.white), FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER))
+    val glass = GlassLayer(this, Glass.fabTint, sizeDp / 2f, Glass.fabShadow)
+    f.addView(glass, FrameLayout.LayoutParams(-1, -1))
+    val icon = IconView(this, Ico.PLUS, iconDp, C.white)
+    f.addView(icon, FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER))
+    // 「蓄墨」：按下沉 0.90、加号收紧 0.78；墨晕只铺在圆形玻璃本体上（不含阴影外扩区）
+    val mask = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.WHITE)
+    }
+    val ripple = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(Ink.onDark), null, mask
+    )
+    val rippleHost = View(this).apply { background = ripple }
+    f.addView(rippleHost, FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp), Gravity.CENTER))
+    f.setOnTouchListener { v, ev ->
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                if (!Motion.reduced(this)) {
+                    v.animate().cancel()
+                    v.scaleX = 0.90f; v.scaleY = 0.90f
+                    icon.animate().cancel()
+                    icon.scaleX = 0.78f; icon.scaleY = 0.78f
+                }
+                ripple.setHotspot(ev.x - dp(36), ev.y - dp(36))
+                ripple.state = intArrayOf(android.R.attr.state_pressed, android.R.attr.state_enabled)
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                ripple.state = intArrayOf(android.R.attr.state_enabled)
+                if (!Motion.reduced(this)) {
+                    v.animate().cancel()
+                    v.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(Motion.RELEASE_MS).setInterpolator(Motion.spring).start()
+                    icon.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(Motion.RELEASE_MS).setInterpolator(Motion.spring).start()
+                } else {
+                    v.scaleX = 1f; v.scaleY = 1f
+                    icon.scaleX = 1f; icon.scaleY = 1f
+                }
+            }
+        }
+        false
+    }
+    f.setOnClickListener { onClick() }
     return f
+}
+
+/** 让 MainActivity 能拿到 FAB 的玻璃层接滚动快照 */
+fun View.fabGlass(): GlassLayer? = (this as? ViewGroup)?.let { g ->
+    (0 until g.childCount).firstNotNullOfOrNull { g.getChildAt(it) as? GlassLayer }
+}
+
+fun View.attachFabGlass(root: View, activity: android.app.Activity?) {
+    fabGlass()?.attach(root, activity)
 }

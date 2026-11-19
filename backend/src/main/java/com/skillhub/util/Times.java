@@ -25,10 +25,6 @@ public final class Times {
         return FMT.format(instant);
     }
 
-    public static String plusSeconds(long seconds) {
-        return of(Instant.now().plusSeconds(seconds));
-    }
-
     public static String plusMinutes(long minutes) {
         return of(Instant.now().plus(minutes, ChronoUnit.MINUTES));
     }

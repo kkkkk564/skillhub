@@ -4,12 +4,9 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -28,11 +25,19 @@ import com.skillhub.app.ui.C
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.LoadingOverlay
 import com.skillhub.app.ui.NavPill
+import com.skillhub.app.ui.SegmentedTabs
 import com.skillhub.app.ui.SkillCardView
+import com.skillhub.app.ui.Ink
+import com.skillhub.app.ui.pressable
+import com.skillhub.app.ui.pulse
+import com.skillhub.app.ui.spinOnce
+import com.skillhub.app.ui.staggerIn
 import com.skillhub.app.ui.avatar
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.emptyView
+import com.skillhub.app.ui.attachFabGlass
 import com.skillhub.app.ui.fab
+import com.skillhub.app.ui.fabGlass
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
 import com.skillhub.app.ui.roundBg
@@ -41,7 +46,6 @@ import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
 import kotlinx.coroutines.launch
-import com.skillhub.app.ui.Dlg
 import com.skillhub.app.ui.dropdownMenu
 import kotlin.math.min
 
@@ -70,7 +74,7 @@ class MainActivity : BaseActivity() {
     private lateinit var mineList: LinearLayout
     private lateinit var mineProfile: LinearLayout
     private lateinit var mineStats: LinearLayout
-    private lateinit var mineTabs: LinearLayout
+    private lateinit var mineTabs: SegmentedTabs
     private var mineTab = 0
     private val mineItems = ArrayList<Skill>()
     private var minePage = 1
@@ -102,13 +106,15 @@ class MainActivity : BaseActivity() {
 
         pill = NavPill(this)
         pill.onSelect = { switchTab(it) }
+        pill.attachContent(panelHost, this)
         root.addView(pill)
 
-        fabView = fab {
+        fabView = fab(activity = this) {
             requireLogin {
                 startActivity(Intent(this, PublishActivity::class.java))
             }
         }
+        fabView.attachFabGlass(panelHost, this)
         root.addView(fabView)
 
         root.addView(loading, FrameLayout.LayoutParams(-1, -1))
@@ -135,6 +141,10 @@ class MainActivity : BaseActivity() {
         else if (dirty) {
             loadFeed(reset = true)
         }
+        panelHost.post {
+            pill.markContentDirty()
+            fabView.fabGlass()?.markContentDirty()
+        }
     }
 
     private fun switchTab(i: Int) {
@@ -160,6 +170,10 @@ class MainActivity : BaseActivity() {
 
         animateTab(from, i)
         animateFab(i == 0)
+        panelHost.postDelayed({
+            pill.markContentDirty()
+            fabView.fabGlass()?.markContentDirty()
+        }, 400L)
         if (i == 1) {
             // 内容已预构建时不碰「我的」页；确实要取数也等动画落幕后，
             // 避免网络回包在主线程增删卡片、和动画抢同一帧。
@@ -363,6 +377,8 @@ class MainActivity : BaseActivity() {
             clipToPadding = false
             addView(feedList)
             setOnScrollChangeListener { _, _, y, _, _ ->
+                pill.markContentDirty()
+                fabView.fabGlass()?.markContentDirty()
                 val child = getChildAt(0) ?: return@setOnScrollChangeListener
                 if (y + height >= child.height - dp(320)) maybeMoreFeed()
             }
@@ -394,6 +410,7 @@ class MainActivity : BaseActivity() {
                 )
                 val items = j.arr("items").objs().map { Skill.from(it) }
                 feedHasMore = j.optBoolean("hasMore", false)
+                val firstPage = feedPage == 1
                 feedItems.addAll(items)
                 for (s in items) addFeedCard(s)
                 if (feedItems.isEmpty()) {
@@ -402,6 +419,7 @@ class MainActivity : BaseActivity() {
                 // 页脚始终保持在列表末尾
                 feedList.removeView(feedFooter)
                 feedList.addView(feedFooter)
+                if (firstPage && items.isNotEmpty()) feedList.staggerIn()
                 setFeedFooter(if (feedHasMore) "上拉加载更多" else if (feedItems.isNotEmpty()) "— 没有更多了 —" else "")
                 feedPage++
             } catch (e: Throwable) {
@@ -450,10 +468,13 @@ class MainActivity : BaseActivity() {
 
     private fun buildMine(): LinearLayout {
         val panel = vcol()
+        val gearBtn = roundBtn(Ico.GEAR, onClick = { startActivity(Intent(this, SettingsActivity::class.java)) })
+        val gearIcon = gearBtn.getChildAt(0)
+        gearBtn.pressable(scale = 0.88f, radiusDp = 21f, onRelease = { gearIcon.spinOnce(30f) })
         panel.addView(
             topBar(
                 "我的", listOf(
-                    roundBtn(Ico.GEAR, onClick = { startActivity(Intent(this, SettingsActivity::class.java)) }),
+                    gearBtn,
                     roundBtn(Ico.MORE, onClick = {
                         if (Session.isAdmin) {
                             startActivity(Intent(this, AdminActivity::class.java))
@@ -478,48 +499,29 @@ class MainActivity : BaseActivity() {
         }
         panel.addView(mineStats)
 
-        mineTabs = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = roundBg(C.track, 14)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+        mineTabs = SegmentedTabs(this, arrayOf("我发布的", "我收藏的")).apply {
             layoutParams = lp(-1, dp(46)).also {
                 it.leftMargin = dp(18); it.rightMargin = dp(18); it.topMargin = dp(14)
             }
+            onSelect = { i ->
+                mineTab = i
+                loadMine(reset = true)
+            }
         }
         panel.addView(mineTabs)
-        renderTabs()
 
         mineList = vcol().apply { setPadding(dp(18), dp(10), dp(18), dp(112)) }
         val sv = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             addView(mineList)
+            setOnScrollChangeListener { _, _, _, _, _ ->
+                pill.markContentDirty()
+                fabView.fabGlass()?.markContentDirty()
+            }
         }
         panel.addView(sv, lp(-1, 0, 1f))
         return panel
-    }
-
-    private fun renderTabs() {
-        mineTabs.removeAllViews()
-        val labels = arrayOf("我发布的", "我收藏的")
-        for (i in labels.indices) {
-            val active = i == mineTab
-            val t = tv(labels[i], 14f, if (active) C.text else C.text2, bold = active)
-            t.gravity = Gravity.CENTER
-            if (active) {
-                t.background = roundBg(C.card, 11)
-                t.elevation = 0f
-            }
-            t.isClickable = true
-            t.setOnClickListener {
-                if (mineTab != i) {
-                    mineTab = i
-                    renderTabs()
-                    loadMine(reset = true)
-                }
-            }
-            mineTabs.addView(t, LinearLayout.LayoutParams(0, -1, 1f))
-        }
     }
 
     private fun renderProfile() {
@@ -546,6 +548,7 @@ class MainActivity : BaseActivity() {
                 setPadding(dp(18), dp(8), dp(18), dp(8))
                 isClickable = true
                 setOnClickListener { startActivity(Intent(this@MainActivity, LoginActivity::class.java)) }
+                pressable(scale = 0.94f, ink = Ink.onDark, radiusDp = 16f)
             }
             card.addView(btn)
         } else {
@@ -591,7 +594,7 @@ class MainActivity : BaseActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = roundBg(C.card, 18)
+            background = roundBg(C.card, 18, 1, C.hairline)
             elevation = 0f
             setPadding(dp(16), dp(14), dp(16), dp(14))
             isClickable = true
@@ -603,12 +606,20 @@ class MainActivity : BaseActivity() {
             it.layoutParams = lp(-2, -2).also { p -> p.topMargin = dp(3) }
         })
         card.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(tv(count.toString(), 12f, if (count == 0) C.text3 else C.white, bold = true).apply {
+        val countTv = tv(count.toString(), 12f, if (count == 0) C.text3 else C.white, bold = true).apply {
             gravity = Gravity.CENTER
             background = roundBg(if (count == 0) C.track else dot, 11)
             minWidth = dp(22)
             setPadding(dp(7), dp(4), dp(7), dp(4))
-        })
+        }
+        card.addView(countTv)
+        val ink = when (dot) {
+            C.warn -> Ink.warn
+            C.danger -> Ink.danger
+            else -> Ink.primary
+        }
+        card.pressable(scale = 0.97f, ink = ink, radiusDp = 18f, borderPress = true,
+            onRelease = { if (count > 0) countTv.pulse() })
         return card
     }
 
@@ -643,6 +654,7 @@ class MainActivity : BaseActivity() {
                 val j = Api.get(path, mapOf("page" to minePage.toString(), "pageSize" to "20"))
                 val items = j.arr("items").objs().map { Skill.from(it) }
                 mineHasMore = j.optBoolean("hasMore", false)
+                val firstPage = minePage == 1
                 mineItems.addAll(items)
                 for (s in items) {
                     val card = SkillCardView(this@MainActivity)
@@ -668,6 +680,7 @@ class MainActivity : BaseActivity() {
                         )
                     )
                 }
+                if (firstPage && items.isNotEmpty()) mineList.staggerIn()
                 minePage++
                 mineLoaded = true
                 mineLoadedForToken = Session.token

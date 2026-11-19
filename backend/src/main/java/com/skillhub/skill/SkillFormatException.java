@@ -8,10 +8,6 @@ public class SkillFormatException extends RuntimeException {
 
     private final String field;
 
-    public SkillFormatException(String message) {
-        this(message, null);
-    }
-
     public SkillFormatException(String message, String field) {
         super(message);
         this.field = field;

@@ -160,7 +160,7 @@ object Icons {
 
 class IconView(
     ctx: Context,
-    private val ico: Ico,
+    var ico: Ico,
     private val sizeDp: Int = 24,
     var tint: Int = C.text,
 ) : View(ctx) {

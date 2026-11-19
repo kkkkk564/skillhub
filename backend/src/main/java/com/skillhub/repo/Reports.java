@@ -140,9 +140,4 @@ public class Reports {
         return count == null ? 0 : count;
     }
 
-    /** 该技能当前被举报总数（含已处理），用于详情页展示。 */
-    public long countAllForSkill(long skillId) {
-        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM reports WHERE skill_id = ?", Long.class, skillId);
-        return count == null ? 0 : count;
-    }
 }

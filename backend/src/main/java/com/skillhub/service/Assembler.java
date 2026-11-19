@@ -27,10 +27,6 @@ public class Assembler {
         return new Dtos.PublicUser(id, nickname, avatarColor);
     }
 
-    public Dtos.PublicUser publicUser(Users.Row row) {
-        return new Dtos.PublicUser(row.id(), row.nickname(), row.avatarColor());
-    }
-
     public Dtos.Me me(Users.Row row) {
         String canRenameAt = row.nicknameUpdatedAt() == null
                 ? row.createdAt()

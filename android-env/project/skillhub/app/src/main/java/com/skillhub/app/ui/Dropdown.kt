@@ -71,6 +71,7 @@ fun View.dropdownMenu(items: Array<out CharSequence>, onPick: (Int) -> Unit) {
                         onPick(index)
                     }.start()
             }
+            pressable(scale = 1f, ink = Ink.neutral, radiusDp = 10f)
         }
         card.addView(row, LinearLayout.LayoutParams(-1, d(50f)))
     }

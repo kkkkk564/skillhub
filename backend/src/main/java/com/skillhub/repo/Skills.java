@@ -199,11 +199,6 @@ public class Skills {
         jdbc.update("UPDATE skills SET status = 'deleted', updated_at = ? WHERE id = ?", updatedAt, id);
     }
 
-    public long countByStatus(String status) {
-        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM skills WHERE status = ?", Long.class, status);
-        return count == null ? 0 : count;
-    }
-
     static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }

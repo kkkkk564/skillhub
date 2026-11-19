@@ -1,14 +1,12 @@
 package com.skillhub.app
 
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -24,9 +22,12 @@ import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.SegmentedTabs
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.primaryBtn
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
+import com.skillhub.app.ui.shake
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import kotlinx.coroutines.launch
@@ -42,7 +43,8 @@ class LoginActivity : BaseActivity() {
     private lateinit var form: LinearLayout
     private lateinit var titleView: TextView
     private lateinit var subView: TextView
-    private lateinit var tabs: LinearLayout
+    private lateinit var tabs: SegmentedTabs
+    private var submitBtn: TextView? = null
 
     private var emailEt: EditText? = null
     private var codeEt: EditText? = null
@@ -76,11 +78,12 @@ class LoginActivity : BaseActivity() {
         }
         col.addView(subView)
 
-        tabs = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = roundBg(C.track, 14)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+        tabs = SegmentedTabs(this, arrayOf("验证码登录", "密码登录")).apply {
             layoutParams = lp(-1, dp(46)).also { it.topMargin = dp(18) }
+            onSelect = { i ->
+                mode = if (i == 0) Mode.LOGIN_CODE else Mode.LOGIN_PWD
+                render()
+            }
         }
         col.addView(tabs)
 
@@ -111,13 +114,11 @@ class LoginActivity : BaseActivity() {
 
         tabs.visibility = if (mode == Mode.LOGIN_CODE || mode == Mode.LOGIN_PWD) View.VISIBLE else View.GONE
         if (tabs.visibility == View.VISIBLE) {
-            tabs.removeAllViews()
-            addTab("验证码登录", mode == Mode.LOGIN_CODE) { mode = Mode.LOGIN_CODE; render() }
-            addTab("密码登录", mode == Mode.LOGIN_PWD) { mode = Mode.LOGIN_PWD; render() }
+            tabs.select(if (mode == Mode.LOGIN_CODE) 0 else 1)
         }
 
         form.removeAllViews()
-        emailEt = null; codeEt = null; pwdEt = null; nickEt = null; codeBtn = null
+        emailEt = null; codeEt = null; pwdEt = null; nickEt = null; codeBtn = null; submitBtn = null
 
         form.addView(label("邮箱"))
         val emailField = field("you@example.com", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
@@ -136,6 +137,7 @@ class LoginActivity : BaseActivity() {
                     background = roundBg(C.primarySoft, 26)
                     isClickable = true
                     setOnClickListener { sendCode() }
+                    pressable(scale = 0.94f, radiusDp = 26f)
                 }
                 codeBtn = btn
                 row.addView(btn, LinearLayout.LayoutParams(dp(112), dp(52)).also { it.leftMargin = dp(10) })
@@ -167,6 +169,7 @@ class LoginActivity : BaseActivity() {
         }
         val btn = primaryBtn(this, action, 52) { submit() }
         btn.layoutParams = lp(-1, dp(52)).also { it.topMargin = dp(22) }
+        submitBtn = btn
         form.addView(btn)
 
         val links = hrow().apply {
@@ -184,18 +187,6 @@ class LoginActivity : BaseActivity() {
             else -> links.addView(link("返回登录") { mode = Mode.LOGIN_CODE; render() })
         }
         form.addView(links)
-    }
-
-    private fun addTab(label: String, active: Boolean, onTap: () -> Unit) {
-        val t = tv(label, 14f, if (active) C.text else C.text2, bold = active)
-        t.gravity = Gravity.CENTER
-        if (active) {
-            t.background = roundBg(C.card, 11)
-            t.elevation = 0f
-        }
-        t.isClickable = true
-        t.setOnClickListener { onTap() }
-        tabs.addView(t, LinearLayout.LayoutParams(0, -1, 1f))
     }
 
     private fun label(text: String): TextView = tv(text, 12.5f, C.text2).apply {
@@ -277,6 +268,7 @@ class LoginActivity : BaseActivity() {
         val email = currentEmail()
         if (!email.contains("@")) {
             toast("请填正确的邮箱")
+            submitBtn?.shake()
             return
         }
         lifecycleScope.launch {
@@ -284,19 +276,19 @@ class LoginActivity : BaseActivity() {
                 val auth: JSONObject = when (mode) {
                     Mode.LOGIN_CODE -> {
                         val code = codeEt?.text?.toString()?.trim() ?: ""
-                        if (code.isBlank()) { toast("请填验证码"); return@launch }
+                        if (code.isBlank()) { toast("请填验证码"); submitBtn?.shake(); return@launch }
                         Api.post("/auth/login/code", JSONObject().put("email", email).put("code", code))
                     }
                     Mode.LOGIN_PWD -> {
                         val pwd = pwdEt?.text?.toString() ?: ""
-                        if (pwd.isBlank()) { toast("请填密码"); return@launch }
+                        if (pwd.isBlank()) { toast("请填密码"); submitBtn?.shake(); return@launch }
                         Api.post("/auth/login/password", JSONObject().put("email", email).put("password", pwd))
                     }
                     Mode.REGISTER -> {
                         val code = codeEt?.text?.toString()?.trim() ?: ""
                         val nick = nickEt?.text?.toString()?.trim() ?: ""
-                        if (code.isBlank()) { toast("请填验证码"); return@launch }
-                        if (nick.isBlank()) { toast("请填昵称"); return@launch }
+                        if (code.isBlank()) { toast("请填验证码"); submitBtn?.shake(); return@launch }
+                        if (nick.isBlank()) { toast("请填昵称"); submitBtn?.shake(); return@launch }
                         Api.post(
                             "/auth/register",
                             JSONObject().put("email", email).put("code", code).put("nickname", nick)
@@ -305,8 +297,8 @@ class LoginActivity : BaseActivity() {
                     Mode.RESET -> {
                         val code = codeEt?.text?.toString()?.trim() ?: ""
                         val pwd = pwdEt?.text?.toString() ?: ""
-                        if (code.isBlank()) { toast("请填验证码"); return@launch }
-                        if (pwd.length < 8) { toast("新密码至少 8 位"); return@launch }
+                        if (code.isBlank()) { toast("请填验证码"); submitBtn?.shake(); return@launch }
+                        if (pwd.length < 8) { toast("新密码至少 8 位"); submitBtn?.shake(); return@launch }
                         Api.post(
                             "/auth/password/reset",
                             JSONObject().put("email", email).put("code", code).put("newPassword", pwd)
@@ -320,6 +312,7 @@ class LoginActivity : BaseActivity() {
                 })
                 finish()
             } catch (e: Throwable) {
+                submitBtn?.shake()
                 onApiError(e)
             }
         }

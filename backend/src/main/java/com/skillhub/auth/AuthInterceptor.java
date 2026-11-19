@@ -13,7 +13,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class AuthInterceptor implements HandlerInterceptor {
 
     public static final String USER_ATTR = "skillhub.currentUser";
-    public static final String TOKEN_ATTR = "skillhub.token";
 
     private final TokenService tokens;
 
@@ -28,7 +27,6 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         String token = bearerToken(request);
         if (token != null) {
-            request.setAttribute(TOKEN_ATTR, token);
             tokens.resolve(token).ifPresent(user -> request.setAttribute(USER_ATTR, user));
         }
         return true;

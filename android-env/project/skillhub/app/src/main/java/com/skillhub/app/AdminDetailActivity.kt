@@ -9,7 +9,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.md.Md
 import com.skillhub.app.net.Api
@@ -31,9 +30,9 @@ import com.skillhub.app.ui.badge
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
-import com.skillhub.app.ui.tagChip
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
@@ -210,6 +209,7 @@ class AdminDetailActivity : BaseActivity() {
                 background = roundBg(soft, 12)
                 isClickable = true
                 setOnClickListener { tap() }
+                pressable(scale = 1f, ink = com.skillhub.app.ui.Ink.neutral, radiusDp = 12f)
             }
         }
         val solid = { label: String, bg: Int, tap: () -> Unit ->
@@ -218,6 +218,7 @@ class AdminDetailActivity : BaseActivity() {
                 background = roundBg(bg, 22)
                 isClickable = true
                 setOnClickListener { tap() }
+                pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 22f)
             }
         }
 
@@ -242,6 +243,7 @@ class AdminDetailActivity : BaseActivity() {
                         background = roundBg(C.dangerSoft, 22)
                         isClickable = true
                         setOnClickListener { takedown() }
+                        pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.danger, radiusDp = 22f)
                     },
                     lp(0, dp(48), 1f)
                 )

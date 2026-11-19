@@ -7,8 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.security.MessageDigest
@@ -17,9 +15,6 @@ private val DM = Resources.getSystem().displayMetrics
 
 /** dp -> px */
 fun dp(v: Number): Int = (v.toFloat() * DM.density + 0.5f).toInt()
-
-/** sp 数值（配合 setTextSize(TypedValue.COMPLEX_UNIT_SP, ...)） */
-fun sp(v: Number): Float = v.toFloat()
 
 object C {
     val bg = Color.parseColor("#F4F5F7")
@@ -90,10 +85,6 @@ fun ovalBg(color: Int): GradientDrawable {
     return g
 }
 
-fun Context.textSizeOf(v: Number): Float = TypedValue.applyDimension(
-    TypedValue.COMPLEX_UNIT_SP, v.toFloat(), resources.displayMetrics
-)
-
 fun Context.tv(
     s: CharSequence = "",
     size: Number = 14.5f,
@@ -124,32 +115,10 @@ fun lp(
     return p
 }
 
-fun ViewGroup.vspacer(h: Int = 0, weight: Float = 0f): View =
-    View(context).apply { layoutParams = lp(ViewGroup.LayoutParams.MATCH_PARENT, h, weight) }
-
-fun ViewGroup.hspacer(w: Int = 0, weight: Float = 0f): View =
-    View(context).apply { layoutParams = lp(w, ViewGroup.LayoutParams.MATCH_PARENT, weight) }
-
-fun View.margins(l: Int = 0, t: Int = 0, r: Int = 0, b: Int = 0) {
-    val p = layoutParams
-    if (p is ViewGroup.MarginLayoutParams) {
-        p.setMargins(l, t, r, b)
-        layoutParams = p
-    }
-}
-
 fun Context.vcol(): LinearLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
 fun Context.hrow(): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
 }
-
-fun Context.cardBox(radiusDp: Number = 18, elevationDp: Number = 0, padDp: Int = 0): LinearLayout =
-    LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = roundBg(C.card, radiusDp)
-        elevation = dpf(elevationDp)
-        setPadding(padDp, padDp, padDp, padDp)
-    }
 

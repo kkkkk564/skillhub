@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillHub 点击动效提案 · 墨落纸面</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --text:#14161A; --text2:#6B7280; --text3:#9CA3AF;
+  --line:#EDEFF2; --soft:#F1F2F5; --track:#E8EAEE; --chip:#EBEDF1; --hairline:#E2E5EB;
+  --primary:#4F46E5; --primary-dark:#4338CA; --primary-soft:#EEF0FF;
+  --danger:#EF4444; --danger-soft:#FDECEA; --danger-ink:#B42318;
+  --warn:#F59E0B; --warn-soft:#FDF3E1; --warn-ink:#B4740B;
+  --ok:#22C55E; --ok-soft:#E8F8EE; --ok-ink:#16794A;
+  --gray-soft:#EFF1F4; --gray-ink:#4B5563; --body:#373C44;
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.4,.64,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;background:#E9EBEF;color:var(--text);line-height:1.5;-webkit-font-smoothing:antialiased}
+.page{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+
+/* ---------- 头部 ---------- */
+.hero{margin-bottom:32px}
+.hero h1{font-size:30px;font-weight:800;letter-spacing:-.5px}
+.hero h1 em{font-style:normal;color:var(--primary)}
+.hero .sub{margin-top:8px;font-size:14.5px;color:var(--text2);max-width:720px}
+.principles{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.principle{flex:1;min-width:220px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:16px}
+.principle b{display:block;font-size:14.5px;margin-bottom:4px}
+.principle span{font-size:12.5px;color:var(--text2)}
+.principle .material-icons{font-size:20px;color:var(--primary);vertical-align:-5px;margin-right:6px}
+.hint-bar{margin-top:16px;font-size:12.5px;color:var(--text3)}
+.hint-bar .material-icons{font-size:15px;vertical-align:-3px}
+
+/* ---------- 网格与 demo 卡 ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}
+.demo{background:var(--card);border:1px solid var(--hairline);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.demo-head{padding:16px 16px 12px;display:flex;align-items:baseline;gap:8px}
+.demo-head .no{font-size:11px;font-weight:700;color:var(--primary);background:var(--primary-soft);border-radius:8px;padding:2px 7px;flex-shrink:0}
+.demo-head h3{font-size:15.5px;font-weight:700}
+.demo-head .pri{margin-left:auto;font-size:10.5px;color:var(--text3);border:1px solid var(--hairline);border-radius:8px;padding:1px 7px;flex-shrink:0}
+.stage{margin:0 16px;background:var(--bg);border-radius:14px;height:252px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:16px}
+.spec{padding:12px 16px 16px;font-size:12px;color:var(--text2)}
+.spec code{font-family:ui-monospace,Consolas,monospace;font-size:11px;background:var(--soft);border-radius:6px;padding:1px 6px;color:var(--body)}
+.spec .why{display:block;margin-top:6px;color:var(--text3);font-size:11.5px}
+
+/* ---------- 通用可按压 ---------- */
+.pressable{position:relative;overflow:hidden;cursor:pointer;user-select:none;transition:transform 260ms var(--ease-spring)}
+.pressable.pressing{transition:transform 80ms ease-out}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;transform:scale(0);opacity:1;animation:rip 450ms var(--ease-out) forwards}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.material-icons{user-select:none}
+
+/* ---------- 01 技能卡片 ---------- */
+.skill-card{width:100%;max-width:320px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:16px;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring),border-color 200ms}
+.skill-card.pressing{transition:transform 80ms ease-out,border-color 80ms}
+.skill-card .row{display:flex;align-items:center;gap:10px}
+.sq{width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px;flex-shrink:0}
+.skill-card .name{font-size:16px;font-weight:700}
+.skill-card .ver{font-size:10.5px;color:var(--text3)}
+.skill-card .time{margin-left:auto;font-size:12px;color:var(--text3)}
+.skill-card hr{border:none;border-top:1px solid var(--line);margin:11px 0}
+.skill-card .desc{font-size:13.5px;color:var(--body);line-height:21px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.skill-card .meta{margin-top:10px;font-size:11.5px;color:var(--text3);text-align:right}
+
+/* ---------- 02 FAB ---------- */
+.fab-wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+.fab{width:58px;height:58px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;border:none;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring)}
+.fab.pressing{transition:transform 80ms ease-out}
+.fab .material-icons{font-size:25px;transition:transform 200ms var(--ease-out)}
+.fab-note{font-size:11.5px;color:var(--text3)}
+
+/* ---------- 03 收藏 ---------- */
+.fav-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+.icon-btn{width:42px;height:42px;border-radius:50%;background:var(--soft);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;color:var(--text);transition:transform 260ms var(--ease-spring),background-color 120ms}
+.icon-btn.pressing{transition:transform 80ms ease-out,background-color 80ms}
+.icon-btn .material-icons{font-size:19px}
+.fav-btn{width:56px;height:56px;overflow:visible}
+.fav-btn .material-icons{font-size:26px;transition:color 200ms,opacity 200ms}
+.fav-btn.on .material-icons{color:var(--primary)}
+.fav-btn .star-fill{position:absolute;opacity:0;transform:scale(.4);color:var(--primary)}
+.fav-btn.on .star-fill{opacity:1;transform:scale(1);transition:transform 300ms var(--ease-spring),opacity 150ms}
+.fav-btn.on .star-line{opacity:0}
+.fav-ring{position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--primary);opacity:0;pointer-events:none}
+.fav-btn.burst .fav-ring{animation:ring 420ms var(--ease-out) forwards}
+@keyframes ring{0%{opacity:.55;transform:scale(.7)}100%{opacity:0;transform:scale(1.55)}}
+.fav-dot{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--primary);opacity:0;pointer-events:none;left:50%;top:50%}
+.fav-btn.burst .fav-dot{animation:dot 420ms var(--ease-out) forwards}
+@keyframes dot{0%{opacity:.8;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.3)}}
+.fav-label{font-size:12px;color:var(--text2)}
+
+/* ---------- 04 导航 ---------- */
+.nav-stage{flex-direction:column;gap:18px}
+.nav-pill{width:180px;height:58px;background:var(--card);border:1px solid var(--hairline);border-radius:29px;display:flex;position:relative;overflow:hidden}
+.nav-cell{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:var(--text3);transition:color 200ms var(--ease-out),transform 260ms var(--ease-spring);position:relative;overflow:hidden}
+.nav-cell.pressing{transition:transform 80ms ease-out,color 200ms}
+.nav-cell.active{color:var(--text)}
+.nav-cell .material-icons{font-size:23px}
+.nav-cell span{font-size:11px}
+.nav-cell.switching .material-icons{animation:navIn 200ms var(--ease-out)}
+@keyframes navIn{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:translateY(0)}}
+.nav-page{font-size:12px;color:var(--text3)}
+
+/* ---------- 05 下载 ---------- */
+.dl-btn{height:46px;min-width:128px;padding:0 18px;border-radius:23px;background:var(--primary);color:#fff;border:none;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14.5px;font-weight:700;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring),background-color 250ms}
+.dl-btn.pressing{transition:transform 80ms ease-out}
+.dl-btn .material-icons{font-size:17px}
+.dl-btn.loading .material-icons{animation:bob 700ms ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(-2px)}50%{transform:translateY(2px)}}
+.dl-btn.done{background:var(--ok)}
+
+/* ---------- 06 弹窗按钮 ---------- */
+.mini-dlg{width:280px;background:var(--card);border:1px solid var(--hairline);border-radius:22px;padding:20px 20px 16px}
+.mini-dlg h4{font-size:17.5px;font-weight:700}
+.mini-dlg p{font-size:13.5px;color:var(--text2);margin-top:8px}
+.dlg-bar{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:18px}
+.dlg-neg{height:44px;padding:0 16px;border:none;background:transparent;color:var(--text2);font-size:14.5px;border-radius:22px;cursor:pointer;position:relative;overflow:hidden;transition:background-color 120ms}
+.dlg-neg:hover{background:var(--soft)}
+.dlg-pos{height:44px;min-width:88px;padding:0 18px;border:none;border-radius:22px;background:var(--danger);color:#fff;font-size:14.5px;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring)}
+.dlg-pos.pressing{transition:transform 80ms ease-out}
+
+/* ---------- 07 审核 ---------- */
+.review-wrap{width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px}
+.review-card{background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:10px}
+.badge{font-size:10.5px;border-radius:9px;padding:3px 9px;font-weight:600;transition:all 300ms var(--ease-out)}
+.badge.pending{background:var(--warn-soft);color:var(--warn-ink)}
+.badge.published{background:var(--ok-soft);color:var(--ok-ink)}
+.badge.rejected{background:var(--danger-soft);color:var(--danger-ink)}
+.review-btns{display:flex;gap:10px}
+.solid-btn{flex:1;height:48px;border:none;border-radius:24px;color:#fff;font-size:14.5px;font-weight:600;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring)}
+.solid-btn.pressing{transition:transform 80ms ease-out}
+.solid-btn.ok{background:var(--primary)}
+.solid-btn.no{background:var(--danger)}
+
+/* ---------- 08 登录 ---------- */
+.login-wrap{width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px}
+.code-row{display:flex;gap:10px}
+.fake-input{flex:1;height:52px;background:var(--soft);border-radius:14px;display:flex;align-items:center;padding:0 14px;font-size:13.5px;color:var(--text3);border:1.5px solid transparent;transition:border-color 200ms}
+.fake-input.err{border-color:var(--danger)}
+.code-btn{width:112px;height:52px;border-radius:26px;background:var(--primary-soft);color:var(--primary);border:none;font-size:13px;font-weight:700;cursor:pointer;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform 260ms var(--ease-spring)}
+.code-btn.pressing{transition:transform 80ms ease-out}
+.code-btn .ring{width:16px;height:16px;border-radius:50%;border:2px solid var(--primary);border-top-color:transparent;display:none;animation:spin 1s linear infinite}
+.code-btn.counting .ring{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.login-btn{height:52px;border:none;border-radius:26px;background:var(--primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring)}
+.login-btn.pressing{transition:transform 80ms ease-out}
+.login-btn.shake{animation:shake 320ms ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+/* ---------- 09 设置行 ---------- */
+.settings{width:100%;max-width:320px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;overflow:hidden}
+.set-row{display:flex;align-items:center;padding:0 16px;height:52px;cursor:pointer;position:relative;overflow:hidden;font-size:14.5px;transition:background-color 120ms}
+.set-row + .set-row{border-top:1px solid var(--line)}
+.set-row .val{margin-left:auto;font-size:13px;color:var(--text3)}
+.set-row .material-icons{font-size:18px;color:var(--text3);margin-left:6px;transition:transform 200ms var(--ease-out)}
+.set-row.pressing .material-icons{transform:translateX(2px)}
+.set-row.danger{color:var(--danger);font-weight:700}
+
+/* ---------- 10 下拉 ---------- */
+.dd-stage{flex-direction:column;align-items:flex-end;justify-content:flex-start;padding-top:20px}
+.dd-anchor{align-self:flex-end}
+.dd-menu{position:absolute;top:70px;right:16px;width:180px;background:var(--card);border:1px solid var(--hairline);border-radius:20px;padding:10px 20px;transform-origin:calc(100% - 30px) 0;opacity:0;transform:translateY(-10px) scale(.94);pointer-events:none;transition:all 190ms var(--ease-out);z-index:5}
+.dd-menu.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.dd-item{height:50px;display:flex;align-items:center;font-size:15.5px;cursor:pointer;position:relative;overflow:hidden;border-radius:10px;padding:0 2px;transition:background-color 100ms}
+.dd-item:hover{background:var(--soft)}
+
+/* ---------- 11 列表瀑布 ---------- */
+.feed{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px}
+.feed .skill-card{padding:12px 16px;opacity:0}
+.feed .skill-card .desc{display:none}
+.feed .skill-card hr{margin:8px 0}
+.feed.play .skill-card{animation:drop 320ms var(--ease-out) forwards;animation-delay:calc(var(--i) * 40ms)}
+@keyframes drop{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+.replay{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--hairline);background:var(--card);color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3}
+.replay .material-icons{font-size:16px}
+
+/* ---------- 12 Toast ---------- */
+.toast-stage{flex-direction:column;gap:14px}
+.toast-trigger{height:44px;padding:0 22px;border-radius:22px;border:1px solid var(--hairline);background:var(--card);font-size:13.5px;color:var(--body);cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring)}
+.toast-trigger.pressing{transition:transform 80ms ease-out}
+.app-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,12px);background:var(--text);color:#fff;font-size:13px;border-radius:12px;padding:10px 16px;display:flex;align-items:center;gap:8px;opacity:0;transition:all 240ms var(--ease-out);pointer-events:none;white-space:nowrap}
+.app-toast.show{opacity:1;transform:translate(-50%,0)}
+.app-toast .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
+/* ---------- 13 我的页顶栏圆钮 ---------- */
+.topbar-demo{display:flex;gap:16px;align-items:center}
+.topbar-title{font-size:30px;font-weight:800;margin-right:8px}
+
+/* ---------- 14 登录小胶囊 ---------- */
+.profile-card{width:100%;max-width:320px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:16px;display:flex;align-items:center;gap:12px}
+.profile-avatar{width:46px;height:46px;border-radius:50%;background:var(--track);color:var(--text2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex-shrink:0}
+.profile-info{flex:1;min-width:0}
+.profile-info b{font-size:17px;display:block}
+.profile-info span{font-size:12px;color:var(--text3)}
+.login-pill{border:none;background:var(--primary);color:#fff;font-size:13px;font-weight:700;border-radius:16px;padding:8px 18px;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring);flex-shrink:0}
+.login-pill.pressing{transition:transform 80ms ease-out}
+
+/* ---------- 15 分段切换 ---------- */
+.seg-wrap{width:100%;max-width:320px;display:flex;flex-direction:column;gap:14px}
+.seg{position:relative;height:46px;background:var(--track);border-radius:14px;padding:4px;display:flex}
+.seg-thumb{position:absolute;top:4px;left:4px;width:calc(50% - 4px);height:38px;background:var(--card);border-radius:11px;transition:transform 220ms var(--ease-out);pointer-events:none}
+.seg.right .seg-thumb{transform:translateX(100%)}
+.seg-item{flex:1;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text2);cursor:pointer;border-radius:11px;overflow:hidden;transition:color 200ms,font-weight 200ms}
+.seg-item.active{color:var(--text);font-weight:700}
+.seg-content{font-size:12px;color:var(--text3);text-align:center;transition:opacity 160ms}
+.seg-content.fade{opacity:0}
+
+/* ---------- 16 管理统计卡 ---------- */
+.stats-row{width:100%;max-width:320px;display:flex;gap:11px}
+.stat-card{flex:1;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:14px 16px;display:flex;align-items:center;cursor:pointer;position:relative;overflow:hidden;transition:transform 260ms var(--ease-spring),border-color 200ms}
+.stat-card.pressing{transition:transform 80ms ease-out,border-color 80ms}
+.stat-info{flex:1}
+.stat-info b{font-size:14.5px;display:block}
+.stat-info span{font-size:11px;color:var(--text3)}
+.stat-count{min-width:22px;text-align:center;font-size:12px;font-weight:700;color:#fff;border-radius:11px;padding:4px 7px}
+.stat-count.warn{background:var(--warn)}
+.stat-count.danger{background:var(--danger)}
+.stat-card.pressing .stat-count{animation:pulse 300ms var(--ease-out)}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+
+/* ---------- tokens ---------- */
+.tokens{margin-top:32px;background:var(--card);border:1px solid var(--hairline);border-radius:18px;padding:24px}
+.tokens h2{font-size:18px;font-weight:800;margin-bottom:16px}
+.token-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.token{background:var(--bg);border-radius:14px;padding:14px}
+.token b{font-size:13px;display:block}
+.token code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--primary);display:block;margin-top:4px}
+.token span{font-size:11.5px;color:var(--text3);display:block;margin-top:4px}
+.easing-demo{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap}
+.ease-chip{flex:1;min-width:220px;background:var(--bg);border-radius:14px;padding:14px;cursor:pointer;position:relative;overflow:hidden}
+.ease-chip b{font-size:13px}
+.ease-chip code{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--text2);display:block;margin-top:2px}
+.ease-track{margin-top:10px;height:6px;background:var(--track);border-radius:3px;position:relative}
+.ease-ball{position:absolute;left:0;top:-5px;width:16px;height:16px;border-radius:50%;background:var(--primary)}
+.ease-chip:hover .ease-ball{left:calc(100% - 16px)}
+.ease-chip.e1 .ease-ball{transition:left 260ms var(--ease-spring)}
+.ease-chip.e2 .ease-ball{transition:left 200ms var(--ease-out)}
+.footer{margin-top:24px;font-size:12px;color:var(--text3);text-align:center}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <h1>SkillHub 点击动效提案 · <em>墨落纸面</em></h1>
+    <p class="sub">这套 App 的视觉是「纸感」：浅灰底、白卡片、发丝描边、零阴影。所以点击反馈不该是灯光秀，而该是一滴墨落在纸上——触点处一圈极淡的靛蓝涟漪漾开，元素轻轻一沉，随即回弹。下面 16 个原型全部可以真实按压（含「我的」页专属 4 处），请用手指或鼠标按住再松开感受。</p>
+    <div class="principles">
+      <div class="principle"><b><span class="material-icons">layers_clear</span>不加阴影</b><span>按下也不浮起。反馈靠下沉、描边加深、墨晕三件事，守住零阴影纪律。</span></div>
+      <div class="principle"><b><span class="material-icons">filter_1</span>一主一辅</b><span>每个触点最多一个涟漪 + 一个微形变，杜绝堆料。</span></div>
+      <div class="principle"><b><span class="material-icons">speed</span>快进快回</b><span>按下 ≤90ms 跟手，回弹 260ms 带 4% 过冲，有生命感不过火。</span></div>
+      <div class="principle"><b><span class="material-icons">palette</span>颜色即语义</b><span>靛蓝常规、绿成功、红危险。危险操作连涟漪都是红的。</span></div>
+    </div>
+    <div class="hint-bar"><span class="material-icons">touch_app</span> 所有原型均可交互 · 缩放幅度分级：卡片 0.985 / 主按钮 0.94 / 圆钮 0.88 / 列表行不缩放只染底</div>
+  </div>
+
+  <div class="grid">
+
+    <!-- 01 技能卡片 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">01</span><h3>技能卡片</h3><span class="pri">P0</span></div>
+      <div class="stage">
+        <div class="skill-card pressable" data-scale="0.985" data-ripple="rgba(79,70,229,.12)" data-border>
+          <div class="row">
+            <div class="sq" style="background:#E7EDFB;color:#5B8DEF">周</div>
+            <span class="name">周报生成器</span><span class="ver">v1.2.0</span><span class="time">2 小时前</span>
+          </div>
+          <hr>
+          <div class="desc">把一周的零散记录整理成结构化周报，自动提炼亮点与风险项，支持自定义模板。</div>
+          <div class="meta">小林 · 128 次使用</div>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.985</code> <code>描边 #E2E5EB→#C9CEDA</code> <code>墨晕 450ms</code><span class="why">第一触点。「纸被指尖压住」的量级，描边加深替代阴影。</span></div>
+    </div>
+
+    <!-- 02 FAB -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">02</span><h3>FAB 发布按钮</h3><span class="pri">P0</span></div>
+      <div class="stage">
+        <div class="fab-wrap">
+          <button class="fab pressable" data-scale="0.90" data-ripple="rgba(255,255,255,.3)" id="fabBtn"><span class="material-icons">add</span></button>
+          <span class="fab-note">按下蓄墨 · 松手安静回弹</span>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.90 + 加号收紧 0.78</code> <code>回弹 260ms</code><span class="why">「蓄墨」：全 App 最深的按压缩放 + 加号收紧给出蓄力实感，松手归于平静，把仪式感留给页面跳转。</span></div>
+    </div>
+
+    <!-- 03 收藏 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">03</span><h3>收藏星标</h3><span class="pri">P0</span></div>
+      <div class="stage">
+        <div class="fav-wrap">
+          <button class="icon-btn fav-btn" id="favBtn">
+            <span class="material-icons star-line">star_border</span>
+            <span class="material-icons star-fill">star</span>
+            <span class="fav-ring"></span>
+            <span class="fav-dot" style="--dx:-22px;--dy:-16px"></span>
+            <span class="fav-dot" style="--dx:24px;--dy:-12px"></span>
+            <span class="fav-dot" style="--dx:2px;--dy:-26px"></span>
+          </button>
+          <span class="fav-label" id="favLabel">点一下收藏 · 再点取消</span>
+        </div>
+      </div>
+      <div class="spec"><code>0→1.25→1 / 300ms</code> <code>细环扩灭 420ms</code> <code>3 粒墨点</code><span class="why">全 App 唯一允许情绪外露处。收藏有庆祝，取消安静灰回，奖励不对称。</span></div>
+    </div>
+
+    <!-- 04 导航 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">04</span><h3>底部胶囊导航</h3><span class="pri">P0</span></div>
+      <div class="stage nav-stage">
+        <div class="nav-pill" id="navPill">
+          <div class="nav-cell active pressable" data-scale="0.94" data-ripple="rgba(79,70,229,.1)"><span class="material-icons">explore</span><span>发现</span></div>
+          <div class="nav-cell pressable" data-scale="0.94" data-ripple="rgba(79,70,229,.1)"><span class="material-icons">person</span><span>我的</span></div>
+        </div>
+        <span class="nav-page" id="navPage">当前：发现</span>
+      </div>
+      <div class="spec"><code>色彩渐变 200ms（已有）</code> <code>图标 5px 位移交叉淡入</code><span class="why">补一个几乎察觉不到的方向感，幅度必须小才对。</span></div>
+    </div>
+
+    <!-- 05 下载 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">05</span><h3>下载 md 按钮</h3><span class="pri">P0</span></div>
+      <div class="stage">
+        <button class="dl-btn pressable" data-scale="0.94" data-ripple="rgba(255,255,255,.3)" id="dlBtn"><span class="material-icons" id="dlIco">download</span><span id="dlTxt">下载 md</span></button>
+      </div>
+      <div class="spec"><code>箭头 2px 浮动循环</code> <code>成功后 morph 对勾 + 转绿</code><span class="why">过程型动作，把结果直接画在按钮上，比 toast 更近。</span></div>
+    </div>
+
+    <!-- 06 弹窗按钮 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">06</span><h3>弹窗按钮（危险）</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="mini-dlg">
+          <h4>删除技能</h4>
+          <p>删除后无法恢复，已下载到手机的 md 不受影响。</p>
+          <div class="dlg-bar">
+            <button class="dlg-neg" data-ripple="rgba(20,22,26,.08)">取消</button>
+            <button class="dlg-pos pressable" data-scale="0.96" data-ripple="rgba(255,255,255,.35)">删除</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec"><code>主钮 scale 0.96</code> <code>红晕</code> <code>次钮只染底不缩放</code><span class="why">弹窗空间小，缩放会让文字抖。红色墨晕是最后一次视觉警告。</span></div>
+    </div>
+
+    <!-- 07 审核 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">07</span><h3>管理端审核</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="review-wrap">
+          <div class="review-card">
+            <div class="sq" style="background:#FDEEDC;color:#F2994A">译</div>
+            <span style="font-size:14.5px;font-weight:700">翻译润色</span>
+            <span class="badge pending" id="reviewBadge" style="margin-left:auto">待审核</span>
+          </div>
+          <div class="review-btns">
+            <button class="solid-btn no pressable" data-scale="0.96" data-ripple="rgba(255,255,255,.35)" id="rejectBtn">驳回</button>
+            <button class="solid-btn ok pressable" data-scale="0.96" data-ripple="rgba(255,255,255,.35)" id="approveBtn">通过审核</button>
+          </div>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.96</code> <code>徽章交叉渐变 300ms</code><span class="why">权力动作要「盖章感」：按下语义色先到位，徽章随后显影。</span></div>
+    </div>
+
+    <!-- 08 登录 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">08</span><h3>登录表单</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="login-wrap">
+          <div class="code-row">
+            <div class="fake-input" id="codeInput">输入验证码</div>
+            <button class="code-btn pressable" data-scale="0.94" data-ripple="rgba(79,70,229,.12)" id="codeBtn"><span class="ring"></span><span id="codeTxt">获取验证码</span></button>
+          </div>
+          <button class="login-btn pressable" data-scale="0.96" data-ripple="rgba(255,255,255,.3)" id="loginBtn">登录</button>
+        </div>
+      </div>
+      <div class="spec"><code>失败 ±6dp 横摇 ×3 / 320ms</code> <code>验证码环形倒计时</code><span class="why">不读 toast 就知道「没过去」。点登录试试失败摇晃。</span></div>
+    </div>
+
+    <!-- 09 设置行 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">09</span><h3>设置列表行</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="settings">
+          <div class="set-row pressable" data-scale="1" data-ripple="rgba(79,70,229,.08)">昵称<span class="val">小林</span><span class="material-icons">chevron_right</span></div>
+          <div class="set-row pressable" data-scale="1" data-ripple="rgba(79,70,229,.08)">修改密码<span class="val"></span><span class="material-icons">chevron_right</span></div>
+          <div class="set-row danger pressable" data-scale="1" data-ripple="rgba(239,68,68,.1)">退出登录<span class="val"></span><span class="material-icons">chevron_right</span></div>
+        </div>
+      </div>
+      <div class="spec"><code>整行墨晕 + 浅染</code> <code>箭头右移 2px</code> <code>退出行红晕</code><span class="why">列表行不缩放（文字会糊），箭头微移给出方向暗示。</span></div>
+    </div>
+
+    <!-- 10 下拉 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">10</span><h3>⋮ 下拉浮层</h3><span class="pri">P2</span></div>
+      <div class="stage dd-stage" id="ddStage">
+        <button class="icon-btn dd-anchor pressable" data-scale="0.88" data-ripple="rgba(79,70,229,.12)" id="ddBtn"><span class="material-icons">more_vert</span></button>
+        <div class="dd-menu" id="ddMenu">
+          <div class="dd-item" data-ripple="rgba(79,70,229,.08)">刷新列表</div>
+          <div class="dd-item" data-ripple="rgba(79,70,229,.08)">编辑技能</div>
+          <div class="dd-item" data-ripple="rgba(239,68,68,.1)" style="color:var(--danger)">删除</div>
+        </div>
+      </div>
+      <div class="spec"><code>入场 190ms（已有）</code> <code>菜单项按下浅染 + 墨晕</code><span class="why">浮层动画已经很好，只补菜单项的按压回应。</span></div>
+    </div>
+
+    <!-- 11 列表瀑布 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">11</span><h3>列表入场瀑布</h3><span class="pri">P2</span></div>
+      <div class="stage">
+        <button class="replay" id="replayBtn" title="重播"><span class="material-icons">replay</span></button>
+        <div class="feed play" id="feed">
+          <div class="skill-card pressable" style="--i:0" data-scale="0.985" data-ripple="rgba(79,70,229,.12)" data-border><div class="row"><div class="sq" style="background:#E7EDFB;color:#5B8DEF">周</div><span class="name" style="font-size:14px">周报生成器</span><span class="time">2 小时前</span></div><hr><div class="meta" style="margin-top:0">小林 · 128 次使用</div></div>
+          <div class="skill-card pressable" style="--i:1" data-scale="0.985" data-ripple="rgba(79,70,229,.12)" data-border><div class="row"><div class="sq" style="background:#FDEEDC;color:#F2994A">译</div><span class="name" style="font-size:14px">翻译润色</span><span class="time">5 小时前</span></div><hr><div class="meta" style="margin-top:0">张伟 · 86 次使用</div></div>
+          <div class="skill-card pressable" style="--i:2" data-scale="0.985" data-ripple="rgba(79,70,229,.12)" data-border><div class="row"><div class="sq" style="background:#E4F5EA;color:#27AE60">提</div><span class="name" style="font-size:14px">提交信息规范</span><span class="time">昨天</span></div><hr><div class="meta" style="margin-top:0">陈默 · 54 次使用</div></div>
+        </div>
+      </div>
+      <div class="spec"><code>40ms/项</code> <code>8px 上移 + 淡入 320ms</code> <code>封顶 8 项</code><span class="why">纸牌逐张落桌。只播一次，刷新不重播，避免晕。</span></div>
+    </div>
+
+    <!-- 12 Toast -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">12</span><h3>Toast 提示</h3><span class="pri">P2</span></div>
+      <div class="stage toast-stage">
+        <button class="toast-trigger pressable" data-scale="0.96" data-ripple="rgba(79,70,229,.1)" id="toastBtn">触发一条成功提示</button>
+        <div class="app-toast" id="appToast"><span class="dot"></span>已收藏</div>
+      </div>
+      <div class="spec"><code>底部 12px 上浮淡入 240ms</code> <code>成功前缀绿点</code><span class="why">居中黑块太「系统」，挪到底部并带语义色点。</span></div>
+    </div>
+
+    <!-- 13 我的页顶栏圆钮 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">13</span><h3>我的页顶栏圆钮</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="topbar-demo">
+          <span class="topbar-title">我的</span>
+          <button class="icon-btn pressable" data-scale="0.88" data-ripple="rgba(79,70,229,.12)" id="gearBtn"><span class="material-icons">settings</span></button>
+          <button class="icon-btn pressable" data-scale="0.88" data-ripple="rgba(79,70,229,.12)"><span class="material-icons">more_vert</span></button>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.88</code> <code>底色 soft→track</code> <code>齿轮松手转 30°</code><span class="why">42dp 小钮用最深的缩放，按下去像一颗被按住的图钉。齿轮微转是「去设置」的签名。</span></div>
+    </div>
+
+    <!-- 14 登录小胶囊 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">14</span><h3>未登录 · 登录胶囊</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="profile-card">
+          <div class="profile-avatar">访</div>
+          <div class="profile-info"><b>未登录</b><span>登录后可以看全文、下载 md</span></div>
+          <button class="login-pill pressable" data-scale="0.94" data-ripple="rgba(255,255,255,.3)">登录</button>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.94</code> <code>白晕</code> <code>16dp 圆角胶囊</code><span class="why">小尺寸主按钮，缩放比大按钮略深才看得见。它是未登录态唯一的出口，要醒目但不吵。</span></div>
+    </div>
+
+    <!-- 15 分段切换 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">15</span><h3>我发布的 / 我收藏的</h3><span class="pri">P0</span></div>
+      <div class="stage">
+        <div class="seg-wrap">
+          <div class="seg" id="seg">
+            <div class="seg-thumb"></div>
+            <div class="seg-item active" data-ripple="rgba(79,70,229,.08)">我发布的</div>
+            <div class="seg-item" data-ripple="rgba(79,70,229,.08)">我收藏的</div>
+          </div>
+          <div class="seg-content" id="segContent">7 条已上架 · 3 条待审核</div>
+        </div>
+      </div>
+      <div class="spec"><code>白色滑块 220ms 平移</code> <code>文字色渐变 200ms</code> <code>内容交叉淡入</code><span class="why">现在是整块重建、啪地跳。改成滑块平移，像拨动一个实体开关，方向感一目了然。</span></div>
+    </div>
+
+    <!-- 16 管理统计卡 -->
+    <div class="demo">
+      <div class="demo-head"><span class="no">16</span><h3>审核 / 举报统计卡</h3><span class="pri">P1</span></div>
+      <div class="stage">
+        <div class="stats-row">
+          <div class="stat-card pressable" data-scale="0.97" data-ripple="rgba(245,158,11,.14)" data-border>
+            <div class="stat-info"><b>审核列表</b><span>待处理</span></div>
+            <span class="stat-count warn">4</span>
+          </div>
+          <div class="stat-card pressable" data-scale="0.97" data-ripple="rgba(239,68,68,.12)" data-border>
+            <div class="stat-info"><b>举报列表</b><span>待处理</span></div>
+            <span class="stat-count danger">2</span>
+          </div>
+        </div>
+      </div>
+      <div class="spec"><code>scale 0.97</code> <code>语义色墨晕</code> <code>计数徽章脉冲 1.15</code><span class="why">管理员的待办入口。琥珀=审核、红=举报，涟漪跟着徽章颜色走，按下即知分量。</span></div>
+    </div>
+
+  </div>
+
+  <!-- tokens -->
+  <div class="tokens">
+    <h2>动效词汇表 · Motion Tokens</h2>
+    <div class="token-grid">
+      <div class="token"><b>按下</b><code>80ms · ease-out</code><span>形变到位，跟手</span></div>
+      <div class="token"><b>回弹</b><code>260ms · cubic-bezier(.34,1.4,.64,1)</code><span>约 4% 过冲</span></div>
+      <div class="token"><b>墨晕</b><code>450ms · 语义色 @ 12%</code><span>白底靛蓝 / 深底白 / 危险红</span></div>
+      <div class="token"><b>形态渐变</b><code>200ms · cubic-bezier(.22,1,.36,1)</code><span>沿用 NavPill 现有缓动</span></div>
+      <div class="token"><b>瀑布间隔</b><code>40ms/项 · 封顶 8 项</code><span>列表入场</span></div>
+      <div class="token"><b>失败摇晃</b><code>±6dp × 3 · 320ms</code><span>表单校验</span></div>
+    </div>
+    <div class="easing-demo">
+      <div class="ease-chip e1"><b>回弹曲线（悬停试）</b><code>cubic-bezier(.34, 1.4, .64, 1)</code><div class="ease-track"><div class="ease-ball"></div></div></div>
+      <div class="ease-chip e2"><b>渐变曲线（悬停试）</b><code>cubic-bezier(.22, 1, .36, 1)</code><div class="ease-track"><div class="ease-ball"></div></div></div>
+    </div>
+  </div>
+
+  <div class="footer">SkillHub 点击动效提案 v1 · 配套文档「点击动效设计方案.md」 · 落地建议：新增 ui/Press.kt 统一扩展，业务代码零改动</div>
+</div>
+
+<script>
+/* ---------- 通用按压 + 墨晕 ---------- */
+function spawnRipple(el, x, y){
+  var color = el.getAttribute('data-ripple') || 'rgba(79,70,229,.12)';
+  var rect = el.getBoundingClientRect();
+  var cx = (x == null ? rect.width/2 : x - rect.left);
+  var cy = (y == null ? rect.height/2 : y - rect.top);
+  var r = Math.max(
+    Math.hypot(cx, cy), Math.hypot(rect.width-cx, cy),
+    Math.hypot(cx, rect.height-cy), Math.hypot(rect.width-cx, rect.height-cy)
+  );
+  var s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.width = s.style.height = (r*2) + 'px';
+  s.style.left = (cx - r) + 'px';
+  s.style.top = (cy - r) + 'px';
+  s.style.background = color;
+  el.appendChild(s);
+  setTimeout(function(){ s.remove(); }, 500);
+}
+document.querySelectorAll('.pressable').forEach(function(el){
+  var scale = parseFloat(el.getAttribute('data-scale') || '0.96');
+  var hasBorder = el.hasAttribute('data-border');
+  function down(e){
+    el.classList.add('pressing');
+    el.style.transform = 'scale(' + scale + ')';
+    if (hasBorder) el.style.borderColor = '#C9CEDA';
+    var p = e.touches ? e.touches[0] : e;
+    spawnRipple(el, p.clientX, p.clientY);
+  }
+  function up(){
+    el.classList.remove('pressing');
+    el.style.transform = '';
+    if (hasBorder) el.style.borderColor = '';
+  }
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+  el.addEventListener('pointercancel', up);
+});
+/* 非 pressable 的染底元素（弹窗次钮、菜单项）也挂墨晕 */
+document.querySelectorAll('[data-ripple]:not(.pressable)').forEach(function(el){
+  el.style.position = 'relative'; el.style.overflow = 'hidden'; el.style.cursor = 'pointer';
+  el.addEventListener('pointerdown', function(e){ spawnRipple(el, e.clientX, e.clientY); });
+});
+
+/* ---------- 02 FAB 蓄墨 ---------- */
+var fab = document.getElementById('fabBtn');
+fab.addEventListener('pointerdown', function(){
+  var ico = fab.querySelector('.material-icons');
+  ico.style.transition = 'transform 80ms ease-out';
+  ico.style.transform = 'scale(0.78)';
+});
+function fabRelease(){
+  var ico = fab.querySelector('.material-icons');
+  ico.style.transition = 'transform 260ms cubic-bezier(.34,1.4,.64,1)';
+  ico.style.transform = 'scale(1)';
+}
+fab.addEventListener('pointerup', fabRelease);
+fab.addEventListener('pointerleave', fabRelease);
+
+/* ---------- 03 收藏 ---------- */
+var fav = document.getElementById('favBtn'), favLabel = document.getElementById('favLabel');
+fav.addEventListener('click', function(){
+  var on = fav.classList.toggle('on');
+  if (on){
+    fav.classList.remove('burst'); void fav.offsetWidth; fav.classList.add('burst');
+    favLabel.textContent = '已收藏 · 有庆祝';
+  } else {
+    fav.classList.remove('burst');
+    favLabel.textContent = '已取消 · 安静灰回';
+  }
+});
+
+/* ---------- 04 导航 ---------- */
+var cells = document.querySelectorAll('#navPill .nav-cell');
+var navPage = document.getElementById('navPage');
+var names = ['发现', '我的'];
+cells.forEach(function(cell, i){
+  cell.addEventListener('click', function(){
+    cells.forEach(function(c, j){
+      c.classList.toggle('active', j === i);
+      if (j === i){ c.classList.remove('switching'); void c.offsetWidth; c.classList.add('switching'); }
+    });
+    navPage.textContent = '当前：' + names[i];
+  });
+});
+
+/* ---------- 05 下载 ---------- */
+var dl = document.getElementById('dlBtn'), dlIco = document.getElementById('dlIco'), dlTxt = document.getElementById('dlTxt');
+var dlBusy = false;
+dl.addEventListener('click', function(){
+  if (dlBusy) return; dlBusy = true;
+  dl.classList.add('loading'); dlTxt.textContent = '下载中';
+  setTimeout(function(){
+    dl.classList.remove('loading'); dl.classList.add('done');
+    dlIco.textContent = 'check'; dlTxt.textContent = '已保存';
+    setTimeout(function(){
+      dl.classList.remove('done'); dlIco.textContent = 'download'; dlTxt.textContent = '下载 md'; dlBusy = false;
+    }, 1400);
+  }, 1100);
+});
+
+/* ---------- 07 审核 ---------- */
+var badge = document.getElementById('reviewBadge');
+document.getElementById('approveBtn').addEventListener('click', function(){
+  badge.className = 'badge published'; badge.textContent = '已上架';
+});
+document.getElementById('rejectBtn').addEventListener('click', function(){
+  badge.className = 'badge rejected'; badge.textContent = '未通过';
+});
+
+/* ---------- 08 登录 ---------- */
+var codeBtn = document.getElementById('codeBtn'), codeTxt = document.getElementById('codeTxt');
+var counting = false;
+codeBtn.addEventListener('click', function(){
+  if (counting) return; counting = true;
+  codeBtn.classList.add('counting');
+  var n = 60;
+  codeTxt.textContent = n + 's';
+  var t = setInterval(function(){
+    n--; codeTxt.textContent = n + 's';
+    if (n <= 0){ clearInterval(t); codeBtn.classList.remove('counting'); codeTxt.textContent = '获取验证码'; counting = false; }
+  }, 1000);
+});
+var loginBtn = document.getElementById('loginBtn'), codeInput = document.getElementById('codeInput');
+loginBtn.addEventListener('click', function(){
+  loginBtn.classList.remove('shake'); void loginBtn.offsetWidth; loginBtn.classList.add('shake');
+  codeInput.classList.add('err');
+  setTimeout(function(){ codeInput.classList.remove('err'); }, 900);
+});
+
+/* ---------- 10 下拉 ---------- */
+var ddBtn = document.getElementById('ddBtn'), ddMenu = document.getElementById('ddMenu'), ddStage = document.getElementById('ddStage');
+ddBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  ddMenu.classList.toggle('open');
+});
+ddStage.addEventListener('click', function(e){
+  if (!ddMenu.contains(e.target)) ddMenu.classList.remove('open');
+});
+ddMenu.querySelectorAll('.dd-item').forEach(function(item){
+  item.addEventListener('click', function(){
+    ddMenu.style.transition = 'all 110ms ease-out';
+    ddMenu.classList.remove('open');
+    setTimeout(function(){ ddMenu.style.transition = ''; }, 120);
+  });
+});
+
+/* ---------- 11 瀑布重播 ---------- */
+var feed = document.getElementById('feed');
+document.getElementById('replayBtn').addEventListener('click', function(){
+  feed.classList.remove('play'); void feed.offsetWidth; feed.classList.add('play');
+});
+
+/* ---------- 13 齿轮微转 ---------- */
+var gear = document.getElementById('gearBtn');
+gear.addEventListener('pointerup', function(){
+  var ico = gear.querySelector('.material-icons');
+  ico.style.transition = 'transform 200ms cubic-bezier(.22,1,.36,1)';
+  ico.style.transform = 'rotate(30deg)';
+  setTimeout(function(){ ico.style.transform = ''; }, 420);
+});
+
+/* ---------- 15 分段切换 ---------- */
+var seg = document.getElementById('seg');
+var segItems = seg.querySelectorAll('.seg-item');
+var segContent = document.getElementById('segContent');
+var segTexts = ['7 条已上架 · 3 条待审核', '4 条收藏'];
+segItems.forEach(function(item, i){
+  item.addEventListener('click', function(){
+    if (item.classList.contains('active')) return;
+    seg.classList.toggle('right', i === 1);
+    segItems.forEach(function(it, j){ it.classList.toggle('active', j === i); });
+    segContent.classList.add('fade');
+    setTimeout(function(){
+      segContent.textContent = segTexts[i];
+      segContent.classList.remove('fade');
+    }, 160);
+  });
+});
+
+/* ---------- 12 Toast ---------- */
+var toast = document.getElementById('appToast'), toastTimer = null;
+document.getElementById('toastBtn').addEventListener('click', function(){
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toast.classList.remove('show'); }, 1800);
+});
+</script>
+</body>
+</html>
