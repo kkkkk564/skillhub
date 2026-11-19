@@ -31,6 +31,7 @@ import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.LoadingOverlay
 import com.skillhub.app.ui.avatar
 import com.skillhub.app.ui.badge
+import com.skillhub.app.ui.chip
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
@@ -51,9 +52,13 @@ class DetailActivity : BaseActivity() {
     private var id: String = ""
     private var detail: SkillDetail? = null
 
+    /** D3：正文视图模式，false = 渲染后的 md，true = 裸 md 原文 */
+    private var showRaw = false
+
     private lateinit var content: LinearLayout
     private lateinit var starBtn: FrameLayout
     private lateinit var actionBar: LinearLayout
+    private lateinit var reportCell: LinearLayout
     private lateinit var dlBtn: LinearLayout
     private lateinit var dlIcon: com.skillhub.app.ui.IconView
     private lateinit var dlLabel: TextView
@@ -94,7 +99,8 @@ class DetailActivity : BaseActivity() {
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
         bar.addView(actionCell(Ico.COPY, "复制") { copyMd() }, lp(dp(72), dp(46)))
-        bar.addView(actionCell(Ico.FLAG, "举报") { reportDialog() }, lp(dp(72), dp(46)))
+        reportCell = actionCell(Ico.FLAG, "举报") { reportDialog() }
+        bar.addView(reportCell, lp(dp(72), dp(46)))
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         dlBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -191,6 +197,10 @@ class DetailActivity : BaseActivity() {
         content.removeAllViews()
         val s = d.skill
 
+        // PRD §6 规则 4：作者本人看不到自己的举报按钮（与 ⋮ 菜单的 isOwner 判断对齐）
+        val isOwner = Session.me != null && s.author.id == Session.me!!.id
+        reportCell.visibility = if (isOwner) View.GONE else View.VISIBLE
+
         val bar = hrow()
         bar.addView(roundBtn(Ico.BACK, 42, 19) { finish() })
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
@@ -214,7 +224,7 @@ class DetailActivity : BaseActivity() {
         }
 
         val meta = hrow().apply { layoutParams = lp(-1, -2).also { it.topMargin = dp(10) } }
-        meta.addView(avatar(s.author.nickname, s.author.avatarColor, 20))
+        meta.addView(avatar(s.author.nickname, s.author.avatarColor, 20, s.author.avatarUrl))
         meta.addView(tv(s.author.nickname, 12f, C.text2).apply {
             layoutParams = lp(-2, -2).also { it.leftMargin = dp(6) }
         })
@@ -245,15 +255,45 @@ class DetailActivity : BaseActivity() {
             content.addView(box)
         }
 
+        // D3：正文视图切换（渲染 ↔ 原文）
+        val switchRow = hrow().apply {
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(16) }
+        }
+        switchRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        switchRow.addView(chip(if (showRaw) "查看渲染" else "查看原文", h = 32) {
+            showRaw = !showRaw
+            render(d)
+        })
+        content.addView(switchRow)
+
         // 正文卡片
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(C.card, 18)
             elevation = 0f
             setPadding(dp(18), dp(16), dp(18), dp(18))
-            layoutParams = lp(-1, -2).also { it.topMargin = dp(16) }
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(8) }
         }
-        card.addView(Md.render(this, d.contentMd.ifBlank { "（正文为空）" }))
+        if (showRaw) {
+            // 裸 md 原文：等宽字体、可横向滚动看长行，保留 frontmatter
+            val raw = TextView(this).apply {
+                text = d.contentMd
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = android.graphics.Typeface.MONOSPACE
+                setTextColor(C.body)
+                setLineSpacing(dp(4).toFloat(), 1f)
+                setTextIsSelectable(true)
+            }
+            card.addView(
+                android.widget.HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(raw)
+                },
+                lp(-1, -2)
+            )
+        } else {
+            card.addView(Md.render(this, d.contentMd.ifBlank { "（正文为空）" }))
+        }
         content.addView(card)
     }
 
@@ -414,29 +454,32 @@ class DetailActivity : BaseActivity() {
             setPadding(dp(20), dp(6), dp(20), dp(4))
         }
         wrap.addView(detailEt, lp(-1, dp(96)))
-        Dlg.builder(this)
+        // D2：必填说明校验失败时保持弹窗打开，不丢用户已选原因与已填内容
+        val dlg = Dlg.builder(this)
             .setTitle("举报原因")
             .setSingleChoiceItems(labels, 0) { _, which -> picked = which }
             .setView(wrap)
             .setNegativeButton("取消", null)
-            .setPositiveButton("提交") { _, _ ->
-                val reason = Enums.REASONS[picked]
-                val detailText = detailEt.text.toString().trim()
-                if (reason == "other" && detailText.isEmpty()) {
-                    toast("选「其他」时请写清原因")
-                    return@setPositiveButton
-                }
-                lifecycleScope.launch {
-                    try {
-                        val body = JSONObject().put("reason", reason)
-                        if (detailText.isNotEmpty()) body.put("detail", detailText)
-                        Api.post("/skills/$id/report", body)
-                        toast("已提交举报，感谢反馈")
-                    } catch (e: Throwable) {
-                        onApiError(e)
-                    }
+        dlg.setPositiveButton("提交") { _, _ ->
+            val reason = Enums.REASONS[picked]
+            val detailText = detailEt.text.toString().trim()
+            if (reason == "other" && detailText.isEmpty()) {
+                dlg.preventDismiss()
+                detailEt.requestFocus()
+                toast("选「其他」时请写清原因")
+                return@setPositiveButton
+            }
+            lifecycleScope.launch {
+                try {
+                    val body = JSONObject().put("reason", reason)
+                    if (detailText.isNotEmpty()) body.put("detail", detailText)
+                    Api.post("/skills/$id/report", body)
+                    toast("已提交举报，感谢反馈")
+                } catch (e: Throwable) {
+                    onApiError(e)
                 }
             }
-            .show()
+        }
+        dlg.show()
     }
 }

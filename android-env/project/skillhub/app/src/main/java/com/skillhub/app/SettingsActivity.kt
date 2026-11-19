@@ -1,8 +1,13 @@
 package com.skillhub.app
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -10,6 +15,8 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.activity.result.contract.ActivityResultContracts
+import android.media.ExifInterface
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
@@ -28,7 +35,9 @@ import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import com.skillhub.app.ui.Dlg
 
@@ -72,6 +81,83 @@ class SettingsActivity : BaseActivity() {
         }
     }
 
+    // ---- 头像上传 ----
+    private var avatarUploading = false
+    private var avatarMsg: String? = null
+
+    private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) uploadAvatar(uri)
+    }
+
+    private fun pickAvatar() {
+        if (avatarUploading) return
+        pickImage.launch("image/*")
+    }
+
+    private fun uploadAvatar(uri: Uri) {
+        avatarUploading = true
+        avatarMsg = null
+        render()
+        lifecycleScope.launch {
+            try {
+                val base64 = withContext(Dispatchers.IO) { readAndCompress(uri) }
+                val resp = Api.post("/users/me/avatar", JSONObject().put("imageBase64", base64))
+                Session.saveMe(Me.from(resp))
+                Session.markDirty()
+                Session.markFeedDirty()
+                toast("头像已更新")
+            } catch (e: ApiException) {
+                avatarMsg = e.message
+            } catch (_: Throwable) {
+                avatarMsg = "读取图片失败，换一张试试"
+            } finally {
+                avatarUploading = false
+                render()
+            }
+        }
+    }
+
+    /** 限长读流 → 采样解码 → EXIF 纠旋转 → 中心裁方缩 256 → JPEG q85 → base64。 */
+    private fun readAndCompress(uri: Uri): String {
+        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+            val buf = ByteArray(8 * 1024)
+            val out = java.io.ByteArrayOutputStream()
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > 10 * 1024 * 1024) throw IllegalArgumentException("图片太大")
+            }
+            out.toByteArray()
+        } ?: throw IllegalArgumentException("无法读取图片")
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) sample *= 2
+        var bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: throw IllegalArgumentException("无法解析图片")
+
+        val exif = ExifInterface(java.io.ByteArrayInputStream(bytes))
+        val rot = when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (rot != 0f) {
+            bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height,
+                Matrix().apply { postRotate(rot) }, true)
+        }
+        val side = minOf(bmp.width, bmp.height)
+        val square = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+        val scaled = Bitmap.createScaledBitmap(square, 256, 256, true)
+        val out = java.io.ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }
+
     private fun render() {
         body.removeAllViews()
         val bar = hrow()
@@ -85,12 +171,23 @@ class SettingsActivity : BaseActivity() {
         if (me != null) {
             val card = card()
             val row = hrow().apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
-            row.addView(avatar(me.nickname, me.avatarColor, 44))
+            val av = avatar(me.nickname, me.avatarColor, 44, me.avatarUrl)
+            av.isClickable = true
+            av.setOnClickListener { pickAvatar() }
+            row.addView(av)
             val col = vcol().apply { setPadding(dp(12), 0, 0, 0) }
             col.addView(tv(me.nickname, 16f, C.text, bold = true))
             col.addView(tv(me.email, 12f, C.text3).also {
                 it.layoutParams = lp(-2, -2).also { p -> p.topMargin = dp(4) }
             })
+            col.addView(tv(
+                when {
+                    avatarUploading -> "头像上传中…"
+                    avatarMsg != null -> avatarMsg!!
+                    else -> "点击头像上传新头像"
+                },
+                11.5f, if (avatarMsg != null) C.dangerInk else C.text3,
+            ).also { it.layoutParams = lp(-2, -2).also { p -> p.topMargin = dp(4) } })
             row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(roundBtn(Ico.EDIT, 34, 16, C.soft, C.text2) { editNickname() })
             card.addView(row)

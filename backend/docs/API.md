@@ -161,6 +161,7 @@ Authorization: Bearer <token>
 | `SKILL_UNAVAILABLE` | 409 | 技能当前状态不允许该操作（如被驳回不能下载） | 置灰按钮 |
 | `SKILL_TAKEN_DOWN` | 409 | 技能已下架 | 置灰按钮，展示下架原因 |
 | `SKILL_FORMAT_ERROR` | 400 | Markdown frontmatter 不合规 | 用 `details.field` 定位 |
+| `VERSION_MUST_INCREASE` | 409 | 编辑已上架技能但 version 没变大 | 提示改大版本号（`details.currentVersion` 是当前版本） |
 | `ALREADY_REPORTED` | 409 | 已经举报过该技能 | 提示已举报 |
 | `CANNOT_REPORT_SELF` | 400 | 不能举报自己的技能 | 隐藏举报按钮 |
 | `REPORT_DETAIL_REQUIRED` | 400 | 选「其他」但没填说明 | 聚焦说明输入框 |
@@ -372,11 +373,13 @@ GET /api/v1/users/me          登录
   "hasPassword": true,
   "createdAt": "2026-11-01T08:00:00.000Z",
   "nicknameUpdatedAt": "2026-11-10T08:00:00.000Z",
-  "canRenameAt": "2026-12-10T08:00:00.000Z"
+  "canRenameAt": "2026-12-10T08:00:00.000Z",
+  "avatarUrl": "/api/v1/users/3/avatar?v=2026-11-19T10:00:00.000Z"
 }
 ```
 
 - `canRenameAt`：下次可改昵称的时间。`<= now` 时「我的」页面才允许点修改。
+- `avatarUrl`：上传过头像时为公开读地址（带 `v` 版本参数，换头像即换 URL）；未上传为 `null`，客户端回退字母色块。
 - `role == "admin"` 时客户端显示「审核列表」「举报列表」入口。
 
 #### 4.2.2 修改昵称
@@ -393,6 +396,26 @@ PATCH /api/v1/users/me        登录
 - 重名 → 409 `NICKNAME_TAKEN`；2–20 字符且无空格，否则 422。
 
 200：返回更新后的 `Me`。
+
+#### 4.2.2a 上传头像
+
+```
+POST /api/v1/users/me/avatar      登录
+```
+
+```json
+{ "imageBase64": "<base64 的 JPEG/PNG>" }
+```
+
+- 解码后 ≤200KB，否则 400 `AVATAR_TOO_LARGE`；空 / 非法 base64 / 非 JPEG/PNG 魔数 → 400 `AVATAR_INVALID`。
+- 200：返回更新后的 `Me`（`avatarUrl` 带新的 `v` 参数）。
+
+```
+GET /api/v1/users/{id}/avatar     游客也可调用
+```
+
+- 200：图片字节，`Content-Type: image/jpeg|image/png`，`Cache-Control: public, max-age=86400`。
+- 未上传过 → 404 `AVATAR_NOT_FOUND`。
 
 #### 4.2.3 我发布的技能
 
@@ -422,7 +445,7 @@ GET /api/v1/skills?q=&sort=new&page=1&pageSize=20   游客也可调用
 | 参数 | 说明 |
 | --- | --- |
 | `q` | 关键词，匹配名称、描述；**登录后额外匹配正文** |
-| `sort` | `new`（默认，最新） / `hot`（按使用次数） |
+| `sort` | `new`（默认，按更新时间倒序） / `hot`（按使用次数） |
 | `page` | 从 1 开始 |
 | `pageSize` | 1–50，默认 20，超过按 50 处理 |
 
@@ -523,8 +546,19 @@ PUT /api/v1/skills/{id}       登录（仅作者本人）
 - 非作者 → 403 `NOT_AUTHOR`；已下架 → 409 `SKILL_TAKEN_DOWN`。
 - **管理员也不能编辑他人技能**：管理权限只包含审核 / 下架 / 恢复 / 封禁，改内容仍归作者。
 - 编辑后状态：作者是信任作者或管理员 → `published`；新作者 → 回到 `pending` 并清空 `rejectReason`。
+- **编辑已上架（`published`）技能时 `version` 必须递增**，否则 409 `VERSION_MUST_INCREASE`（`details.currentVersion` 为当前版本）。待审核 / 驳回后重提不受此限，可保持同版本。
 
 200：返回 `SkillDetail`。
+
+错误：
+
+| 情况 | 状态 | code |
+| --- | --- | --- |
+| 非作者 | 403 | `NOT_AUTHOR` |
+| 技能已下架 | 409 | `SKILL_TAKEN_DOWN` |
+| 技能不存在/已删除 | 404 | `SKILL_NOT_FOUND` |
+| frontmatter 不合规 | 400 | `SKILL_FORMAT_ERROR` |
+| 已上架技能 version 未递增 | 409 | `VERSION_MUST_INCREASE` |
 
 #### 4.3.5 删除技能
 
@@ -866,6 +900,7 @@ GET /health   游客
 | `id` | long | 用户 id |
 | `nickname` | string | 昵称（对外唯一展示名） |
 | `avatarColor` | string | 头像底色，`#RRGGBB`；客户端取昵称首字居中显示 |
+| `avatarUrl` | string? | 上传过头像时的公开读地址（带 `v` 版本参数）；否则 `null`，回退字母色块 |
 
 > 任何面向其他用户的 DTO 都**不含 email**。
 
@@ -877,6 +912,7 @@ GET /health   游客
 | `email` | string | 仅本人可见 |
 | `nickname` | string | 昵称 |
 | `avatarColor` | string | 头像色 |
+| `avatarUrl` | string? | 头像公开读地址（带 `v` 版本参数）；未上传为 `null` |
 | `role` | string | `user` / `admin` |
 | `status` | string | `active` / `banned` |
 | `hasPassword` | boolean | 是否已设置密码 |
@@ -1073,6 +1109,7 @@ GET /health   游客
 
 | 日期 | 版本 | 说明 |
 | --- | --- | --- |
+| 2026-11-19 | v1.3 | 修复缺陷 D5：编辑已上架（`published`）技能时服务端比较 semver，version 未递增返回 409 `VERSION_MUST_INCREASE`（含 `details.currentVersion`）；待审核 / 驳回重提仍可用同版本。错误码 33 → 34 |
 | 2026-11-15 | v1.2 | 交付前审计通过：本文字段/错误码/枚举与实现逐项比对，91 项全绿（35 个接口 / 30 个业务路径、33 个错误码、8 组枚举、8 个 DTO）；无接口变更 |
 | 2026-11-15 | v1.1 | 数据库由 SQLite 切换为 MySQL 8（接口路径、字段、错误码完全不变，110 条用例重跑全绿）；启动方式与 `DB_*` 环境变量见 0.1 |
 | 2026-11-15 | v1 | 首版，Java 后端全部接口 + 110 条端到端用例通过 |

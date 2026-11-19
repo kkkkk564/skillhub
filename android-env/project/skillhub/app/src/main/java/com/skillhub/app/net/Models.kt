@@ -26,12 +26,14 @@ data class User(
     val id: String = "",
     val nickname: String = "",
     val avatarColor: String = "#5B8DEF",
+    val avatarUrl: String? = null,
 ) {
     companion object {
         fun from(j: JSONObject?) = User(
             id = j?.s("id") ?: "",
             nickname = j?.s("nickname") ?: "",
             avatarColor = j?.s("avatarColor") ?: "#5B8DEF",
+            avatarUrl = j?.sOrNull("avatarUrl"),
         )
     }
 }
@@ -47,6 +49,7 @@ data class Me(
     val createdAt: String = "",
     val nicknameUpdatedAt: String? = null,
     val canRenameAt: String? = null,
+    val avatarUrl: String? = null,
 ) {
     val isAdmin get() = role == "admin"
 
@@ -62,6 +65,7 @@ data class Me(
             createdAt = j.s("createdAt"),
             nicknameUpdatedAt = j.sOrNull("nicknameUpdatedAt"),
             canRenameAt = j.sOrNull("canRenameAt"),
+            avatarUrl = j.sOrNull("avatarUrl"),
         )
     }
 }

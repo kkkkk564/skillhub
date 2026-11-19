@@ -4,8 +4,11 @@ import com.skillhub.auth.Auth;
 import com.skillhub.auth.CurrentUser;
 import com.skillhub.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +34,22 @@ public class UsersController {
     @PatchMapping("/me")
     public Dtos.Me updateProfile(@Auth CurrentUser me, @Valid @RequestBody Requests.UpdateProfile body) {
         return userService.updateNickname(me, body.nickname());
+    }
+
+    /** 上传头像（base64 JPEG/PNG，≤200KB）。 */
+    @PostMapping("/me/avatar")
+    public Dtos.Me updateAvatar(@Auth CurrentUser me, @RequestBody Requests.UpdateAvatar body) {
+        return userService.updateAvatar(me, body.imageBase64());
+    }
+
+    /** 公开读头像；URL 带 v 版本参数，可长缓存。 */
+    @GetMapping("/{id}/avatar")
+    public ResponseEntity<byte[]> avatar(@PathVariable long id) {
+        UserService.Avatar avatar = userService.avatar(id);
+        return ResponseEntity.ok()
+                .header("Cache-Control", "public, max-age=86400")
+                .header("Content-Type", avatar.mime())
+                .body(avatar.bytes());
     }
 
     /** 我发布的技能；status 可选：pending / published / taken_down / rejected。 */

@@ -40,6 +40,9 @@ class LoginActivity : BaseActivity() {
     private var mode = Mode.LOGIN_CODE
     private var countdown: CountDownTimer? = null
 
+    /** 登录门槛拦截时带来的目标技能：登录成功后跳回它的详情页（PRD §5.3） */
+    private var redirectSkillId: String? = null
+
     private lateinit var form: LinearLayout
     private lateinit var titleView: TextView
     private lateinit var subView: TextView
@@ -54,6 +57,7 @@ class LoginActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        redirectSkillId = intent.getStringExtra("redirectSkillId")
 
         val root = FrameLayout(this).apply { setBackgroundColor(C.bg) }
         val sv = ScrollView(this).apply {
@@ -307,9 +311,13 @@ class LoginActivity : BaseActivity() {
                 }
                 Session.saveAuth(auth)
                 toast(if (mode == Mode.REGISTER) "注册成功" else "登录成功")
+                // 先把首页收拢到栈底，再压入目标详情：登录前拦截自哪个技能，登录后就回到哪个技能
                 startActivity(Intent(this@LoginActivity, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 })
+                redirectSkillId?.let {
+                    startActivity(Intent(this@LoginActivity, DetailActivity::class.java).putExtra("id", it))
+                }
                 finish()
             } catch (e: Throwable) {
                 submitBtn?.shake()

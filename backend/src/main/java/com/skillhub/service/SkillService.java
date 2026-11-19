@@ -125,6 +125,12 @@ public class SkillService {
             throw ApiException.notFound("SKILL_NOT_FOUND", "技能不存在");
         }
         SkillFile.Validated validated = validate(contentMd);
+        // PRD §5.5：编辑已上架技能时 version 必须递增（待审核 / 驳回重提不受此限）
+        if ("published".equals(row.status()) && !isVersionGreater(validated.version(), row.version())) {
+            throw ApiException.conflict("VERSION_MUST_INCREASE",
+                    "技能已上架（当前 v" + row.version() + "），保存前请把 version 改大",
+                    Map.of("currentVersion", row.version()));
+        }
         boolean direct = me.isAdmin() || isTrustedAuthor(row.authorId());
         String status = direct ? "published" : "pending";
         // 重新编辑后进入待审核，清空上一次的驳回原因
@@ -237,6 +243,35 @@ public class SkillService {
         } catch (SkillFormatException ex) {
             throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "SKILL_FORMAT_ERROR",
                     ex.getMessage(), ex.getField() == null ? null : Map.of("field", ex.getField()));
+        }
+    }
+
+    /**
+     * 语义化版本比较：candidate 严格大于 current 才返回 true。
+     * 两个版本都已在 SkillFile 里校验过 x.y.z 形式，这里按数字段逐位比。
+     */
+    private boolean isVersionGreater(String candidate, String current) {
+        if (current == null || current.isBlank()) {
+            return true;
+        }
+        String[] a = candidate.split("\\.");
+        String[] b = current.split("\\.");
+        int len = Math.max(a.length, b.length);
+        for (int i = 0; i < len; i++) {
+            int na = i < a.length ? parsePart(a[i]) : 0;
+            int nb = i < b.length ? parsePart(b[i]) : 0;
+            if (na != nb) {
+                return na > nb;
+            }
+        }
+        return false;
+    }
+
+    private int parsePart(String part) {
+        try {
+            return Integer.parseInt(part.trim());
+        } catch (NumberFormatException ex) {
+            return 0;
         }
     }
 }

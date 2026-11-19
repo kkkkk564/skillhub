@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
     failed_attempts     INT          NOT NULL DEFAULT 0,
     locked_until        VARCHAR(32)           DEFAULT NULL,
     nickname_updated_at VARCHAR(32)           DEFAULT NULL,
+    avatar_data         MEDIUMTEXT            DEFAULT NULL,
+    avatar_updated_at   VARCHAR(32)           DEFAULT NULL,
     created_at          VARCHAR(32)  NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_users_email (email),
@@ -112,3 +114,13 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     KEY idx_audit_created (created_at),
     KEY idx_audit_admin (admin_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+
+-- 旧库升级：CREATE TABLE IF NOT EXISTS 不会给已存在的表加列，这里幂等补齐头像两列
+SET @has_avatar_col = (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'avatar_data');
+SET @ddl = IF(@has_avatar_col = 0,
+    'ALTER TABLE users ADD COLUMN avatar_data MEDIUMTEXT NULL, ADD COLUMN avatar_updated_at VARCHAR(32) NULL',
+    'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;

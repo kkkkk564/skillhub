@@ -69,6 +69,10 @@ public final class Requests {
             @Pattern(regexp = NICKNAME_REGEX, message = NICKNAME_MESSAGE) String nickname) {
     }
 
+    /** 头像上传：base64 的 JPEG/PNG；空/非法/超大小由服务层返回 400。 */
+    public record UpdateAvatar(String imageBase64) {
+    }
+
     public record SkillWrite(
             @NotBlank(message = "contentMd 不能为空") String contentMd) {
     }

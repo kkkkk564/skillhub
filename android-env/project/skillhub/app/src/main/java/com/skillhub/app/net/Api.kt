@@ -73,6 +73,22 @@ object Api {
         }
     }
 
+    /** 按完整 URL 读字节（头像等二进制资源）；非 2xx 抛 IOException，调用方自行回退。 */
+    suspend fun bytesUrl(fullUrl: String): ByteArray = withContext(Dispatchers.IO) {
+        val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 15000
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("HTTP_$code")
+            conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     suspend fun getArray(path: String, query: Map<String, String> = emptyMap()): JSONArray =
         withContext(Dispatchers.IO) {
             val text = execRaw("GET", path, query, null)

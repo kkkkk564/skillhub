@@ -124,7 +124,7 @@ class AdminDetailActivity : BaseActivity() {
         content.addView(head)
 
         val meta = hrow().apply { layoutParams = lp(-1, -2).also { it.topMargin = dp(10) } }
-        meta.addView(avatar(s.author.nickname, s.author.avatarColor, 20))
+        meta.addView(avatar(s.author.nickname, s.author.avatarColor, 20, s.author.avatarUrl))
         meta.addView(tv(" " + s.author.nickname, 12.5f, C.text2).apply { setPadding(0, 0, 0, 0) })
         meta.addView(tv("  v${s.version}", 12f, C.text3))
         meta.addView(tv("  ·  " + Time.rel(s.updatedAt) + "更新", 12f, C.text3))
@@ -203,15 +203,6 @@ class AdminDetailActivity : BaseActivity() {
 
     private fun buildActions(s: Skill) {
         actionBar.removeAllViews()
-        val ghost = { label: String, ink: Int, soft: Int, tap: () -> Unit ->
-            tv(label, 13.5f, ink, bold = true).apply {
-                gravity = Gravity.CENTER
-                background = roundBg(soft, 12)
-                isClickable = true
-                setOnClickListener { tap() }
-                pressable(scale = 1f, ink = com.skillhub.app.ui.Ink.neutral, radiusDp = 12f)
-            }
-        }
         val solid = { label: String, bg: Int, tap: () -> Unit ->
             tv(label, 13.5f, C.white, bold = true).apply {
                 gravity = Gravity.CENTER
@@ -223,9 +214,10 @@ class AdminDetailActivity : BaseActivity() {
         }
 
         if (reportSkillId != null) {
-            actionBar.addView(ghost("忽略举报", C.grayInk, C.graySoft) { dismissReports() }, lp(0, dp(48), 1f))
+            // 忽略举报与下架技能统一为同一种实心按钮：同高、同圆角、等宽，仅颜色区分语义
+            actionBar.addView(solid("忽略举报", C.grayInk) { dismissReports() }, lp(0, dp(48), 1f))
             actionBar.addView(View(this).apply { layoutParams = lp(dp(10), 1) })
-            actionBar.addView(solid("下架技能", C.danger) { takedown() }, lp(0, dp(48), 1.2f))
+            actionBar.addView(solid("下架技能", C.danger) { takedown() }, lp(0, dp(48), 1f))
             return
         }
 
@@ -338,18 +330,21 @@ class AdminDetailActivity : BaseActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(4))
             addView(et, lp(-1, dp(96)))
         }
-        Dlg.builder(this)
+        // D2：原因必填，校验失败时保持弹窗打开，不丢用户已填内容
+        val dlg = Dlg.builder(this)
             .setTitle(title)
             .setView(wrap)
             .setNegativeButton("取消", null)
-            .setPositiveButton(okText) { _, _ ->
-                val r = et.text.toString().trim()
-                if (r.isEmpty()) {
-                    toast("原因不能为空")
-                    return@setPositiveButton
-                }
-                onOk(r)
+        dlg.setPositiveButton(okText) { _, _ ->
+            val r = et.text.toString().trim()
+            if (r.isEmpty()) {
+                dlg.preventDismiss()
+                et.requestFocus()
+                toast("原因不能为空")
+                return@setPositiveButton
             }
-            .show()
+            onOk(r)
+        }
+        dlg.show()
     }
 }

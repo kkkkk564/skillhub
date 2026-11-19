@@ -50,6 +50,7 @@ object Session {
             put("id", m.id); put("nickname", m.nickname); put("avatarColor", m.avatarColor)
             put("email", m.email); put("role", m.role); put("status", m.status)
             put("hasPassword", m.hasPassword); put("createdAt", m.createdAt)
+            put("avatarUrl", m.avatarUrl)
         }.toString()).apply()
     }
 
@@ -63,6 +64,11 @@ object Session {
     private var dirty = false
     fun markDirty() { dirty = true }
     fun consumeDirty(): Boolean { val d = dirty; dirty = false; return d }
+
+    // ---- 发现页刷新标记（头像更新后回主页要重拉列表） ----
+    private var feedDirty = false
+    fun markFeedDirty() { feedDirty = true }
+    fun consumeFeedDirty(): Boolean { val d = feedDirty; feedDirty = false; return d }
 
     // ---- 服务端地址 ----
     var baseUrl: String

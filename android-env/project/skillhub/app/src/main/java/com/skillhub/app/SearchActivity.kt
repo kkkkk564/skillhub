@@ -167,7 +167,10 @@ class SearchActivity : BaseActivity() {
                         card.setOnClickListener {
                             Session.pushHistory(q)
                             if (!Session.loggedIn) {
-                                startActivity(Intent(this@SearchActivity, LoginActivity::class.java))
+                                startActivity(
+                                    Intent(this@SearchActivity, LoginActivity::class.java)
+                                        .putExtra("redirectSkillId", s.id)
+                                )
                             } else {
                                 startActivity(
                                     Intent(this@SearchActivity, DetailActivity::class.java)

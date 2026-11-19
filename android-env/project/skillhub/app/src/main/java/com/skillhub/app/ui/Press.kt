@@ -227,7 +227,7 @@ fun favBurst(anchor: View) {
     }.start()
 }
 
-/** 底部上浮 Toast：深色胶囊 + 语义色点，替代系统居中黑块 */
+/** 顶部下滑 Toast：深色胶囊 + 语义色点，挂在状态栏正下方，不压顶栏按钮 */
 fun Activity.motionToast(msg: String, dotColor: Int = C.ok) {
     val root = findViewById<FrameLayout>(android.R.id.content) ?: return
     val pill = LinearLayout(this).apply {
@@ -244,16 +244,18 @@ fun Activity.motionToast(msg: String, dotColor: Int = C.ok) {
     val wrap = FrameLayout(this).apply {
         addView(pill, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL))
     }
-    root.addView(wrap, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).also { it.bottomMargin = dp(28) })
+    val statusBar = resources.getIdentifier("status_bar_height", "dimen", "android")
+        .let { if (it > 0) resources.getDimensionPixelSize(it) else 0 }
+    root.addView(wrap, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).also { it.topMargin = statusBar + dp(8) })
     if (Motion.reduced(this)) {
         wrap.postDelayed({ root.removeView(wrap) }, 1800)
         return
     }
     wrap.alpha = 0f
-    wrap.translationY = dp(12).toFloat()
+    wrap.translationY = -dp(12).toFloat()
     wrap.animate().alpha(1f).translationY(0f).setDuration(240).setInterpolator(Motion.smooth).start()
     wrap.postDelayed({
-        wrap.animate().alpha(0f).translationY(dp(6).toFloat()).setDuration(200)
+        wrap.animate().alpha(0f).translationY(-dp(6).toFloat()).setDuration(200)
             .withEndAction { root.removeView(wrap) }.start()
     }, 1800)
 }

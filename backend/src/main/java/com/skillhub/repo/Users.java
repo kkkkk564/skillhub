@@ -13,7 +13,8 @@ public class Users {
 
     public record Row(long id, String email, String nickname, String passwordHash, String avatarColor,
                       String role, String status, int failedAttempts, String lockedUntil,
-                      String nicknameUpdatedAt, String createdAt) {
+                      String nicknameUpdatedAt, String createdAt,
+                      boolean hasAvatar, String avatarUpdatedAt) {
     }
 
     public record AdminRow(long id, String email, String nickname, String avatarColor, String role,
@@ -31,7 +32,17 @@ public class Users {
             rs.getInt("failed_attempts"),
             rs.getString("locked_until"),
             rs.getString("nickname_updated_at"),
-            rs.getString("created_at"));
+            rs.getString("created_at"),
+            rs.getBoolean("has_avatar"),
+            rs.getString("avatar_updated_at"));
+
+    /** 显式列 + 计算标记：base64 大字段只走 findAvatarData，不拖进常用查询。 */
+    private static final String SELECT = """
+            SELECT id, email, nickname, password_hash, avatar_color, role, status,
+                   failed_attempts, locked_until, nickname_updated_at, created_at,
+                   avatar_updated_at, (avatar_data IS NOT NULL) AS has_avatar
+            FROM users
+            """;
 
     private static final RowMapper<AdminRow> ADMIN_MAPPER = (rs, i) -> new AdminRow(
             rs.getLong("id"),
@@ -59,17 +70,17 @@ public class Users {
     }
 
     public Optional<Row> findById(long id) {
-        List<Row> rows = jdbc.query("SELECT * FROM users WHERE id = ?", MAPPER, id);
+        List<Row> rows = jdbc.query(SELECT + " WHERE id = ?", MAPPER, id);
         return rows.stream().findFirst();
     }
 
     public Optional<Row> findByEmail(String email) {
-        List<Row> rows = jdbc.query("SELECT * FROM users WHERE email = ?", MAPPER, email);
+        List<Row> rows = jdbc.query(SELECT + " WHERE email = ?", MAPPER, email);
         return rows.stream().findFirst();
     }
 
     public Optional<Row> findByNickname(String nickname) {
-        List<Row> rows = jdbc.query("SELECT * FROM users WHERE nickname = ?", MAPPER, nickname);
+        List<Row> rows = jdbc.query(SELECT + " WHERE nickname = ?", MAPPER, nickname);
         return rows.stream().findFirst();
     }
 
@@ -82,6 +93,18 @@ public class Users {
 
     public void updateNickname(long id, String nickname, String at) {
         jdbc.update("UPDATE users SET nickname = ?, nickname_updated_at = ? WHERE id = ?", nickname, at, id);
+    }
+
+    public void updateAvatar(long id, String base64, String at) {
+        jdbc.update("UPDATE users SET avatar_data = ?, avatar_updated_at = ? WHERE id = ?", base64, at, id);
+    }
+
+    /** base64 大字段独立读取，避免常用查询拖带。 */
+    public Optional<String> findAvatarData(long id) {
+        List<String> rows = jdbc.query(
+                "SELECT avatar_data FROM users WHERE id = ? AND avatar_data IS NOT NULL",
+                (rs, i) -> rs.getString(1), id);
+        return rows.stream().findFirst();
     }
 
     public void updatePasswordHash(long id, String hash) {
@@ -119,7 +142,7 @@ public class Users {
     }
 
     public Optional<AdminRow> findAdminRow(long id) {
-        List<AdminRow> rows = jdbc.query(ADMIN_SELECT + " WHERE u.id = ?", ADMIN_MAPPER, id);
+        List<AdminRow> rows = jdbc.query(ADMIN_SELECT + " WHERE  u.id = ?", ADMIN_MAPPER, id);
         return rows.stream().findFirst();
     }
 

@@ -24,6 +24,9 @@ open class BaseActivity : AppCompatActivity() {
 
     /** 统一错误处理：401 清票去登录，其余弹后端中文 message */
     fun onApiError(e: Throwable) {
+        // 页面销毁 / 主动取消会抛 CancellationException，属于正常生命周期，
+        // 不能当成网络故障弹「网络不太好」误导用户
+        if (e is kotlinx.coroutines.CancellationException) return
         android.util.Log.e("SkillHub", "api error: ${e.javaClass.simpleName}: ${e.message}", e)
         if (e is ApiException) {
             if (e.isUnauthorized) {

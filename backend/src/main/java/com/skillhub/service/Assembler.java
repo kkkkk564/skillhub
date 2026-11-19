@@ -23,8 +23,14 @@ public class Assembler {
         this.props = props;
     }
 
-    public Dtos.PublicUser publicUser(long id, String nickname, String avatarColor) {
-        return new Dtos.PublicUser(id, nickname, avatarColor);
+    public Dtos.PublicUser publicUser(long id, String nickname, String avatarColor,
+                                      boolean hasAvatar, String avatarUpdatedAt) {
+        return new Dtos.PublicUser(id, nickname, avatarColor, avatarUrl(id, hasAvatar, avatarUpdatedAt));
+    }
+
+    /** 有头像：公开读地址 + 更新时间版本参数（换头像自然换缓存 key）；无头像：null。 */
+    public static String avatarUrl(long id, boolean hasAvatar, String avatarUpdatedAt) {
+        return hasAvatar ? "/api/v1/users/" + id + "/avatar?v=" + avatarUpdatedAt : null;
     }
 
     public Dtos.Me me(Users.Row row) {
@@ -33,7 +39,8 @@ public class Assembler {
                 : Times.of(Times.parse(row.nicknameUpdatedAt())
                         .plusSeconds(props.nicknameCooldownDays() * 86_400L));
         return new Dtos.Me(row.id(), row.email(), row.nickname(), row.avatarColor(), row.role(), row.status(),
-                row.passwordHash() != null, row.createdAt(), row.nicknameUpdatedAt(), canRenameAt);
+                row.passwordHash() != null, row.createdAt(), row.nicknameUpdatedAt(), canRenameAt,
+                avatarUrl(row.id(), row.hasAvatar(), row.avatarUpdatedAt()));
     }
 
     public Dtos.AdminUser adminUser(Users.AdminRow row) {
@@ -43,7 +50,8 @@ public class Assembler {
 
     public Dtos.SkillSummary summary(Skills.Row row, boolean favorited) {
         return new Dtos.SkillSummary(row.id(), row.name(), row.description(), row.version(),
-                row.status(), publicUser(row.authorId(), row.authorNickname(), row.authorAvatarColor()),
+                row.status(), publicUser(row.authorId(), row.authorNickname(), row.authorAvatarColor(),
+                        row.authorHasAvatar(), row.authorAvatarUpdatedAt()),
                 row.useCount(), row.createdAt(), row.updatedAt(), favorited,
                 row.reportCount() > 0 ? row.reportCount() : null);
     }
@@ -61,7 +69,8 @@ public class Assembler {
     public Dtos.ReportItem reportItem(Reports.ItemRow row) {
         return new Dtos.ReportItem(row.id(), row.skillId(), row.reason(), row.detail(), row.status(),
                 row.createdAt(), row.handledAt(),
-                publicUser(row.reporterId(), row.reporterNickname(), row.reporterAvatarColor()),
+                publicUser(row.reporterId(), row.reporterNickname(), row.reporterAvatarColor(),
+                        row.reporterHasAvatar(), row.reporterAvatarUpdatedAt()),
                 row.skillName(), row.skillStatus(), row.authorNickname());
     }
 

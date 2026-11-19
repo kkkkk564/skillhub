@@ -19,6 +19,7 @@ public class Reports {
     /** 单条举报（管理端查看某技能的举报明细）。 */
     public record ItemRow(long id, long skillId, long reporterId, String reason, String detail, String status,
                           String handledAt, String createdAt, String reporterNickname, String reporterAvatarColor,
+                          boolean reporterHasAvatar, String reporterAvatarUpdatedAt,
                           String skillName, String skillStatus, String authorNickname) {
     }
 
@@ -41,6 +42,8 @@ public class Reports {
             rs.getString("created_at"),
             rs.getString("reporter_nickname"),
             rs.getString("reporter_avatar_color"),
+            rs.getBoolean("reporter_has_avatar"),
+            rs.getString("reporter_avatar_updated_at"),
             rs.getString("skill_name"),
             rs.getString("skill_status"),
             rs.getString("author_nickname"));
@@ -68,6 +71,8 @@ public class Reports {
     public Optional<ItemRow> findByReporter(long reporterId, long skillId) {
         List<ItemRow> rows = jdbc.query("""
                         SELECT r.*, ru.nickname AS reporter_nickname, ru.avatar_color AS reporter_avatar_color,
+                               (ru.avatar_data IS NOT NULL) AS reporter_has_avatar,
+                               ru.avatar_updated_at AS reporter_avatar_updated_at,
                                s.name AS skill_name, s.status AS skill_status, au.nickname AS author_nickname
                         FROM reports r
                         JOIN users ru ON ru.id = r.reporter_id
@@ -81,6 +86,8 @@ public class Reports {
     public List<ItemRow> bySkill(long skillId) {
         return jdbc.query("""
                         SELECT r.*, ru.nickname AS reporter_nickname, ru.avatar_color AS reporter_avatar_color,
+                               (ru.avatar_data IS NOT NULL) AS reporter_has_avatar,
+                               ru.avatar_updated_at AS reporter_avatar_updated_at,
                                s.name AS skill_name, s.status AS skill_status, au.nickname AS author_nickname
                         FROM reports r
                         JOIN users ru ON ru.id = r.reporter_id

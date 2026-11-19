@@ -11,12 +11,12 @@ public final class Dtos {
     private Dtos() {
     }
 
-    public record PublicUser(long id, String nickname, String avatarColor) {
+    public record PublicUser(long id, String nickname, String avatarColor, String avatarUrl) {
     }
 
     public record Me(long id, String email, String nickname, String avatarColor, String role,
                      String status, boolean hasPassword, String createdAt,
-                     String nicknameUpdatedAt, String canRenameAt) {
+                     String nicknameUpdatedAt, String canRenameAt, String avatarUrl) {
     }
 
     public record AdminUser(long id, String email, String nickname, String avatarColor, String role,

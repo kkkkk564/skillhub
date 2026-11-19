@@ -1,6 +1,7 @@
 package com.skillhub.app
 
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -12,16 +13,19 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
 import com.skillhub.app.net.SkillDetail
 import com.skillhub.app.net.s
+import com.skillhub.app.skill.SkillValidator
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
 import com.skillhub.app.ui.C
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.LoadingOverlay
+import com.skillhub.app.ui.chip
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.hrow
 import com.skillhub.app.ui.lp
@@ -29,7 +33,9 @@ import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.tv
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import com.skillhub.app.ui.Dlg
 
@@ -40,7 +46,22 @@ class PublishActivity : BaseActivity() {
     private lateinit var counter: TextView
     private lateinit var titleView: TextView
     private lateinit var draftHint: TextView
+    private lateinit var errorBanner: TextView
     private val loading by lazy { LoadingOverlay(this) }
+
+    /** D5：编辑已发布技能时，记住服务端当前的 version 与 status，用于版本递增校验 */
+    private var originVersion: String? = null
+    private var originStatus: String? = null
+
+    /** D4：选择 .md 文件导入（SAF，无需存储权限） */
+    private val pickMd = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importFromUri(uri)
+    }
+
+    private companion object {
+        /** 导入文件上限 512KB：md 技能文件都远小于此，避免误选大文件把内存吃掉 */
+        const val MAX_IMPORT_BYTES = 512 * 1024
+    }
 
     private val scaffold = """---
 name: 我的技能
@@ -101,6 +122,10 @@ version: 1.0.0
         val head = hrow().apply { setPadding(dp(16), dp(15), dp(16), dp(13)) }
         head.addView(tv("Markdown 正文", 14f, C.text, bold = true))
         head.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        // D4：导入只保留选择 .md 文件；粘贴用输入法长按即可，不再单独做入口
+        val importChip = chip("导入", h = 30) { }
+        importChip.setOnClickListener { pickMd.launch(arrayOf("text/markdown", "text/plain", "*/*")) }
+        head.addView(importChip, lp(-2, dp(30)).also { it.rightMargin = dp(10) })
         counter = tv("0 字", 12f, C.text3)
         head.addView(counter)
         card.addView(head, lp(-1, -2))
@@ -126,6 +151,16 @@ version: 1.0.0
         }
         card.addView(editor, lp(-1, 0, 1f))
         root.addView(card)
+
+        // D5：本地预校验的就地报错条（默认隐藏，校验失败才出现）
+        errorBanner = tv("", 12.5f, C.dangerInk).apply {
+            background = roundBg(C.dangerSoft, 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(10) }
+            visibility = View.GONE
+        }
+        root.addView(errorBanner)
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -161,6 +196,8 @@ version: 1.0.0
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 counter.text = "${s?.length ?: 0} 字"
+                // 用户一改内容就收起上一条就地报错，避免旧提示误导
+                hideError()
             }
         })
 
@@ -169,10 +206,25 @@ version: 1.0.0
             editor.setText(draft)
             draftHint.text = "已恢复草稿"
             counter.text = "${draft.length} 字"
+            // 恢复了草稿也要拿到服务端当前版本，否则版本递增校验没有基准
+            if (editId != null) loadOriginMeta()
         } else if (editId != null) {
             loadForEdit()
         } else {
             editor.setSelection(0)
+        }
+    }
+
+    /** 编辑模式：只记录服务端当前的 version / status，作为版本递增校验的基准 */
+    private fun loadOriginMeta() {
+        lifecycleScope.launch {
+            try {
+                val d = SkillDetail.from(Api.get("/skills/$editId"))
+                originVersion = d.skill.version
+                originStatus = d.skill.status
+            } catch (_: Throwable) {
+                // 拿不到基准就跳过本地版本校验，服务端仍会兜底
+            }
         }
     }
 
@@ -184,6 +236,8 @@ version: 1.0.0
                 editor.setText(d.contentMd)
                 counter.text = "${d.contentMd.length} 字"
                 titleView.text = "编辑 · " + d.skill.name
+                originVersion = d.skill.version
+                originStatus = d.skill.status
             } catch (e: Throwable) {
                 onApiError(e)
             } finally {
@@ -196,6 +250,7 @@ version: 1.0.0
         super.onPause()
         val text = editor.text.toString()
         if (text.isNotBlank()) Session.saveDraft(editId, text)
+        else Session.clearDraft(editId) // 清空即视为放弃草稿，否则旧草稿会一直被恢复
     }
 
     /** 本地粗解析 front matter，给预览用（以服务端校验为准） */
@@ -211,6 +266,66 @@ version: 1.0.0
             out[l.substring(0, idx).trim()] = l.substring(idx + 1).trim()
         }
         return out
+    }
+
+    // ------------------------------------------------------------ D4 导入
+
+    /** 编辑器已有内容时先确认，避免导入把没保存的草稿冲掉 */
+    private fun confirmOverwrite(apply: () -> Unit) {
+        if (editor.text.isBlank()) { apply(); return }
+        Dlg.builder(this)
+            .setTitle("替换当前内容？")
+            .setMessage("编辑器里已有内容，导入后会覆盖掉。")
+            .setNegativeButton("取消", null)
+            .setPositiveButton("替换") { _, _ -> apply() }
+            .show()
+    }
+
+    private fun importFromUri(uri: Uri) {
+        loading.show(true)
+        lifecycleScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val buf = ByteArray(MAX_IMPORT_BYTES + 1)
+                        var read = 0
+                        while (read < buf.size) {
+                            val n = input.read(buf, read, buf.size - read)
+                            if (n < 0) break
+                            read += n
+                        }
+                        if (read > MAX_IMPORT_BYTES) null
+                        else String(buf, 0, read, Charsets.UTF_8)
+                    }
+                }
+            } catch (_: Throwable) {
+                ""
+            } finally {
+                loading.show(false)
+            }
+            when {
+                result == null -> toast("文件太大，只支持 512KB 以内的 md")
+                result.isNullOrBlank() -> toast("读取失败，换一个文件试试")
+                else -> confirmOverwrite { setImported(result, "已导入文件内容") }
+            }
+        }
+    }
+
+    /** 导入后自动解析 frontmatter，用解析结果回显，让用户确认导入到了什么 */
+    private fun setImported(text: String, okMsg: String) {
+        val md = text.replace("\r\n", "\n")
+        editor.setText(md)
+        counter.text = "${md.length} 字"
+        editor.setSelection(0)
+        val fm = parseFrontMatter(md)
+        val name = fm["name"].orEmpty()
+        val ver = fm["version"].orEmpty()
+        val tip = if (name.isNotEmpty()) {
+            okMsg + "：" + name + (if (ver.isNotEmpty()) " v$ver" else "")
+        } else {
+            okMsg + "，但没读到 name，请检查头部"
+        }
+        toast(tip)
     }
 
     private fun preview() {
@@ -236,9 +351,27 @@ version: 1.0.0
     private fun submit() {
         val md = editor.text.toString()
         if (md.isBlank()) {
-            toast("正文不能为空")
+            showError("正文不能为空")
             return
         }
+
+        // D5：提交前本地校验（规则与服务端 SkillFile 一致），不合格就地报错，不发请求
+        val checked = SkillValidator.validate(md)
+        if (checked is SkillValidator.Result.Err) {
+            showError(fieldPrefix(checked.field) + checked.message)
+            return
+        }
+        val parsed = checked as SkillValidator.Result.Ok
+
+        // D5：编辑已上架技能时，version 必须比服务端当前版本更大
+        val base = originVersion
+        if (editId != null && originStatus == "published" && !base.isNullOrBlank()
+            && SkillValidator.compareVersion(parsed.version, base) <= 0
+        ) {
+            showError("这个技能已上架（当前 v$base），保存前请把 version 改大，例如 ${nextVersion(base)}")
+            return
+        }
+
         loading.show(true)
         lifecycleScope.launch {
             try {
@@ -255,11 +388,18 @@ version: 1.0.0
                 Session.markDirty()
                 finish()
             } catch (e: ApiException) {
-                if (e.code == "SKILL_FORMAT_ERROR") {
-                    val field = e.details?.optString("field").orEmpty()
-                    toast(if (field.isEmpty()) e.message ?: "格式不对" else "$field：${e.message}")
-                } else {
-                    onApiError(e)
+                // 服务端兜底的校验失败也就地标注，而不是只弹 toast
+                when (e.code) {
+                    "SKILL_FORMAT_ERROR" -> {
+                        val field = e.details?.optString("field").orEmpty()
+                        showError(fieldPrefix(field) + (e.message ?: "格式不对"))
+                    }
+                    "VERSION_MUST_INCREASE" -> {
+                        val cur = e.details?.optString("currentVersion").orEmpty()
+                        showError(e.message ?: if (cur.isBlank()) "已上架技能的 version 必须递增"
+                        else "已上架技能当前是 v$cur，请把 version 改大")
+                    }
+                    else -> onApiError(e)
                 }
             } catch (e: Throwable) {
                 onApiError(e)
@@ -267,5 +407,44 @@ version: 1.0.0
                 loading.show(false)
             }
         }
+    }
+
+    /** 报错条：显示文案 + 抖一下，让用户注意到是哪里不对 */
+    private fun showError(msg: String) {
+        errorBanner.text = msg
+        errorBanner.visibility = View.VISIBLE
+        errorBanner.animate().cancel()
+        errorBanner.translationX = 0f
+        errorBanner.animate().translationX(dp(6).toFloat()).setDuration(50)
+            .withEndAction {
+                errorBanner.animate().translationX(-dp(6).toFloat()).setDuration(70)
+                    .withEndAction {
+                        errorBanner.animate().translationX(0f).setDuration(60).start()
+                    }.start()
+            }.start()
+        toast(msg)
+    }
+
+    private fun hideError() {
+        if (errorBanner.visibility == View.VISIBLE) errorBanner.visibility = View.GONE
+    }
+
+    /** 把服务端/本地校验的 field 名转成中文前缀，报错更明确 */
+    private fun fieldPrefix(field: String): String = when (field) {
+        "name" -> "name："
+        "description" -> "description："
+        "version" -> "version："
+        "body" -> "正文："
+        "frontmatter" -> "头部："
+        "" -> ""
+        else -> "$field："
+    }
+
+    /** 给出建议的下一个版本号：修订位 +1（如 1.2.3 → 1.2.4） */
+    private fun nextVersion(v: String): String {
+        val parts = v.split('.')
+        if (parts.size != 3) return v
+        val patch = parts[2].toIntOrNull() ?: return v
+        return "${parts[0]}.${parts[1]}.${patch + 1}"
     }
 }

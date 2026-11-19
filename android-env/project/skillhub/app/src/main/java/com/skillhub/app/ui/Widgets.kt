@@ -4,19 +4,35 @@ import android.annotation.SuppressLint
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.skillhub.app.net.Api
 import com.skillhub.app.net.Skill
+import com.skillhub.app.store.Session
 import com.skillhub.app.util.Time
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ---------------------------------------------------------------- 基础小件
 
@@ -130,8 +146,58 @@ fun Context.skillSquare(name: String, colorHex: String? = null, sizeDp: Int = 32
     return f
 }
 
-/** 圆形头像：色块 + 昵称首字 */
-fun Context.avatar(name: String, colorHex: String? = null, sizeDp: Int = 42): FrameLayout {
+/** 头像图片加载：内存缓存 + IO 协程；URL 带 v 版本参数，换头像自然换 key。 */
+object AvatarLoader {
+    private val cache = LruCache<String, Bitmap>(4 * 1024 * 1024)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun load(view: FrameLayout, url: String?, sizeDp: Int) {
+        if (url.isNullOrBlank()) return
+        val full = Api.baseUrl() + url
+        view.tag = full
+        cache.get(full)?.let { attach(view, it); return }
+        scope.launch {
+            val bmp = try {
+                val bytes = Api.bytesUrl(full)
+                val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@launch
+                circular(raw, dp(sizeDp))
+            } catch (_: Throwable) {
+                null
+            } ?: return@launch
+            cache.put(full, bmp)
+            withContext(Dispatchers.Main) {
+                // 列表复用防错位：tag 仍是本次 URL 才贴图
+                if (view.tag == full) attach(view, bmp)
+            }
+        }
+    }
+
+    private fun attach(view: FrameLayout, bmp: Bitmap) {
+        val iv = ImageView(view.context).apply {
+            setImageBitmap(bmp)
+            scaleType = ImageView.ScaleType.FIT_XY
+        }
+        view.addView(iv, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun circular(src: Bitmap, sizePx: Int): Bitmap {
+        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { sh ->
+                val scale = sizePx.toFloat() / minOf(src.width, src.height)
+                sh.setLocalMatrix(Matrix().apply {
+                    setScale(scale, scale)
+                    postTranslate((sizePx - src.width * scale) / 2f, (sizePx - src.height * scale) / 2f)
+                })
+            }
+        }
+        Canvas(out).drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, paint)
+        return out
+    }
+}
+
+/** 圆形头像：色块 + 昵称首字；有 url 时异步叠图片，失败保留字母底 */
+fun Context.avatar(name: String, colorHex: String? = null, sizeDp: Int = 42, url: String? = null): FrameLayout {
     val col = try {
         if (colorHex != null) Color.parseColor(colorHex) else C.of(name)
     } catch (e: Exception) {
@@ -149,6 +215,7 @@ fun Context.avatar(name: String, colorHex: String? = null, sizeDp: Int = 42): Fr
         includeFontPadding = false
         gravity = Gravity.CENTER
     }, FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp), Gravity.CENTER))
+    AvatarLoader.load(f, url, sizeDp)
     return f
 }
 
@@ -170,7 +237,8 @@ class SkillCardView(c: Context) : LinearLayout(c) {
         removeAllViews()
 
         val row = ctx.hrow()
-        row.addView(ctx.skillSquare(s.name, null, 32))
+        // 左上角：作者头像（未上传=首字色块，已上传=圆形图片），替代原技能首字方块
+        row.addView(ctx.avatar(s.author.nickname, s.author.avatarColor, 32, s.author.avatarUrl))
         row.addView(View(ctx).apply { layoutParams = lp(dp(10), dp(1)) })
 
         val nameTv = ctx.tv(s.name, 16f, C.text, bold = true, maxLines = 1)
@@ -197,7 +265,8 @@ class SkillCardView(c: Context) : LinearLayout(c) {
                 .also { it.topMargin = dp(10) }
         }
         foot.addView(View(ctx).apply { layoutParams = lp(0, 1, 1f) })
-        val meta = subLine ?: (s.author.nickname + " · " + s.useCount + " 次使用")
+        // 右下角：仅使用次数（头像与作者名已移到左上角头像承载）
+        val meta = subLine ?: (s.useCount.toString() + " 次使用")
         foot.addView(ctx.tv(meta, 11.5f, C.text3, maxLines = 1))
         addView(foot, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }

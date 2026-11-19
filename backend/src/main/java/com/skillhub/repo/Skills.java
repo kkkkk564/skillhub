@@ -15,14 +15,16 @@ public class Skills {
     public record Row(long id, long authorId, String name, String description,
                       String contentMd, String version, String status, String rejectReason, String takedownReason,
                       long useCount, long reportCount, String createdAt, String updatedAt,
-                      String authorNickname, String authorAvatarColor) {
+                      String authorNickname, String authorAvatarColor,
+                      boolean authorHasAvatar, String authorAvatarUpdatedAt) {
     }
 
     public record Page(List<Row> items, long total) {
     }
 
     private static final String SELECT = """
-            SELECT s.*, u.nickname AS author_nickname, u.avatar_color AS author_avatar_color
+            SELECT s.*, u.nickname AS author_nickname, u.avatar_color AS author_avatar_color,
+                   (u.avatar_data IS NOT NULL) AS author_has_avatar, u.avatar_updated_at AS author_avatar_updated_at
             FROM skills s JOIN users u ON u.id = s.author_id
             """;
 
@@ -41,7 +43,9 @@ public class Skills {
             rs.getString("created_at"),
             rs.getString("updated_at"),
             rs.getString("author_nickname"),
-            rs.getString("author_avatar_color"));
+            rs.getString("author_avatar_color"),
+            rs.getBoolean("author_has_avatar"),
+            rs.getString("author_avatar_updated_at"));
 
     private final JdbcTemplate jdbc;
 
@@ -72,7 +76,7 @@ public class Skills {
         }
         String order = "hot".equals(sort)
                 ? " ORDER BY s.use_count DESC, s.created_at DESC, s.id DESC"
-                : " ORDER BY s.created_at DESC, s.id DESC";
+                : " ORDER BY s.updated_at DESC, s.id DESC";
 
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM skills s" + where, Long.class, args.toArray());
         List<Object> pageArgs = new java.util.ArrayList<>(args);

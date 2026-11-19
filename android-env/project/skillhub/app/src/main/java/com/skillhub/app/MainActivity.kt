@@ -135,10 +135,11 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         val dirty = Session.consumeDirty()
+        val feedDirty = Session.consumeFeedDirty()
         // 发布 / 编辑 / 删除后「我的」也需要重新取数；先标脏，等切换到该页再加载。
         if (dirty) mineLoaded = false
         if (activeTab == 1) loadMine(reset = true)
-        else if (dirty) {
+        else if (dirty || feedDirty) {
             loadFeed(reset = true)
         }
         panelHost.post {
@@ -458,7 +459,7 @@ class MainActivity : BaseActivity() {
 
     private fun openDetail(id: String) {
         if (!Session.loggedIn) {
-            startActivity(Intent(this, LoginActivity::class.java))
+            startActivity(Intent(this, LoginActivity::class.java).putExtra("redirectSkillId", id))
             return
         }
         startActivity(Intent(this, DetailActivity::class.java).putExtra("id", id))
@@ -552,7 +553,7 @@ class MainActivity : BaseActivity() {
             }
             card.addView(btn)
         } else {
-            card.addView(avatar(me.nickname, me.avatarColor, 46))
+            card.addView(avatar(me.nickname, me.avatarColor, 46, me.avatarUrl))
             val col = vcol().apply { setPadding(dp(12), 0, 0, 0) }
             val nameRow = hrow()
             nameRow.addView(tv(me.nickname, 17f, C.text, bold = true))
