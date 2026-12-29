@@ -20,7 +20,7 @@
 ```powershell
 # ① 后端（backend\run.cmd 是 LF 换行 + 默认 8000，别直接用）
 cd D:\an\dsh-data\skill-project
-$env:DB_USER='skillhub'; $env:DB_PASSWORD='skillhub2026'
+$env:DB_USER='skillhub'  # DB_PASSWORD 由运行环境注入
 java -jar 'backend\target\skillhub-backend.jar' --server.port=8080
 
 # ② 手机端口反向代理（真机访问 127.0.0.1:8080 靠这条）
@@ -33,7 +33,7 @@ adb install -r project\skillhub\app\build\outputs\apk\debug\app-debug.apk
 adb shell am start -n com.skillhub.app/.MainActivity
 ```
 
-演示账号：`admin@skillhub.local` / `Admin12345`、`demo@skillhub.local` / `Demo12345`。
+演示账号：`admin@skillhub.local`、`demo@skillhub.local`。
 
 ## 3. 设备操作备忘（踩过的坑）
 
@@ -65,7 +65,7 @@ v3 主要改动：
 | `AdminActivity.kt` | 管理端刷新按钮的旋转 / 压暗 / 淡入动效，含最短展示时间与失败回退 |
 | `README.md` / `docs/HANDOVER.md` | 真机 `adb reverse` 失效的排查记录 |
 
-数据层：`docs/seed-demo.sql`（2026-11-18 由 mysqldump 重新生成，13 条 published + 4 条 pending）；演示账号见 `docs/ACCOUNTS.md`（5 个账号，密码都是 `Xxxx12345` 形式）。
+数据层：`docs/seed-demo.sql`（2026-11-18 由 mysqldump 重新生成，13 条 published + 4 条 pending）；演示账号见 `docs/ACCOUNTS.md`（5 个账号，可用开发环境验证码登录）。
 
 ## 6. 真机联调：`adb reverse` 会随 adb server 消失（2026-11-18 踩坑）
 

@@ -23,7 +23,7 @@
 # 1) 起后端（8080）。不要用 backend\run.cmd —— 它是 LF 换行，cmd.exe 会解析错行；
 #    且它默认端口是 8000。
 cd D:\an\dsh-data\skill-project
-$env:DB_USER='skillhub'; $env:DB_PASSWORD='skillhub2026'
+$env:DB_USER='skillhub'  # DB_PASSWORD 由运行环境注入
 java -jar backend\target\skillhub-backend.jar --server.port=8080
 
 # 2) 让手机能访问电脑的 8080
@@ -40,10 +40,10 @@ App 内默认后端地址是 `http://127.0.0.1:8080`，可在 **我的 → 齿�
 
 **演示账号**
 
-| 账号 | 密码 | 身份 |
-|---|---|---|
-| `admin@skillhub.local` | `Admin12345` | 管理员（可见管理端） |
-| `demo@skillhub.local` | `Demo12345` | 普通作者「小林」 |
+| 账号 | 身份 |
+|---|---|
+| `admin@skillhub.local` | 管理员（可见管理端） |
+| `demo@skillhub.local` | 普通作者「小林」 |
 
 后端 `DEV_MODE=true` 时 `POST /auth/code` 会返回 `debugCode`，登录页**自动填入验证码**——输入邮箱后直接点登录即可，不用去收邮件。
 
@@ -162,7 +162,7 @@ Gradle 缓存里只有 `core-ktx / appcompat / material / recyclerview / constra
   ~~注意：后端 `SkillFile.REQUIRED_FIELDS` 仍要求 front matter 里有 `tags` 数组~~ —— 该限制已于 2026-11-18 彻底移除，见下条。
 - **2026-11-16｜回退下拉刷新**：顶栏 ⋮ 里已经有「刷新列表」，两个入口重复，按需求把 `SwipeRefreshLayout` 整块移除（代码 + `build.gradle.kts` 依赖），`loadFeed(reset)` 逻辑不变。
 - **2026-11-16｜补演示数据**：`docs/seed-demo.sql` 直接往 `skills` 表插了 **11 条 published + 2 条 pending**（作者在 小林/管理员 之间交替，`use_count` 19–305，`created_at` 按 2h / 5h / 22h / 26h / 48h / 72h / 96h / 144h / 192h / 264h / 312h 分散）。这样发现页能同时看到「2 小时前（红点）/ 昨天 / 11-08 / 11-03」几种时间形态，并触发一次分页（10 条/页）。
-  重跑：`mysql -u skillhub -pskillhub2026 -D skillhub --default-character-set=utf8mb4 < docs/seed-demo.sql`（先删除同名技能，脚本用纯 INSERT，重复跑会产生重复行）。
+  重跑：`mysql -u skillhub -p -D skillhub --default-character-set=utf8mb4 < docs/seed-demo.sql`（先删除同名技能，脚本用纯 INSERT，重复跑会产生重复行）。
 
 ---
 

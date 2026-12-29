@@ -7,7 +7,7 @@
 - Android 客户端：Kotlin + 原生 View（无 Compose、无三方库），本仓库新增
 - 产品需求：见 [`PRD.md`](PRD.md)
 
-> **当前进度 / 新会话接手：先读 [`PROJECT_STATUS.md`](PROJECT_STATUS.md)。**
+> 项目文档见 [文档索引](docs/README.md)，Agent 协作约定见 [AGENTS.md](AGENTS.md)。本机运维交接见 `PROJECT_STATUS.md`。
 > 生产环境、账号与密钥位置、部署/回滚命令、已知问题都集中在那里。
 > 生产交付物在 `deploy/`（已 gitignore，含 APK/密钥/截图，不要提交）。
 
@@ -59,7 +59,7 @@ deploy/                      生产交付物（已 .gitignore，含 APK/密钥/�
 > `backend/run.cmd` 是 LF 换行且默认端口 8000，在 `cmd.exe` 下会被错行解析，别用。
 > 首次构建：`cd backend; mvn package -DskipTests`（Maven ≥ 3.6.3）。
 
-数据库初始化：`mysql -u root -p < backend/sql/init.sql`。
+数据库初始化时，先在仓库外制作 `backend/sql/init.sql` 的私有副本并填入数据库口令，再执行：`mysql -u root -p < "/path/to/private/init.sql"`。
 
 ### 2. Android 客户端
 
@@ -78,17 +78,17 @@ adb reverse tcp:8080 tcp:8080
 
 > 真机联调注意：`adb reverse` 依赖存活的 adb server，adb server 重启或 DSH 会话结束后映射会丢失。若 App 提示网络错误、但 `http://127.0.0.1:8080/health` 正常，先执行 `adb reverse --list`；为空就补 `adb reverse tcp:8080 tcp:8080`。详见 `docs/HANDOVER.md` 第 6 节。
 
-> 近期版本：2.0.0 深色主题；2.1.0 发布页模板一键插入；2.1.1 深色系统栏与胶囊磨砂修复；2.1.2 修复切主题后底部选中胶囊错位；2.1.3 深色底部导航配色改版（方案 B）；2.2.0 发现页公告（查看 / 管理员发布）；2.3.0 版本更新检查 + 公告未读红点；2.4.0 公告配图（单图 / 16:9 / 全屏查看）；2.5.0 公告只保留最新一条（发布即覆盖）；2.6.0 详情页 Markdown 增强（GFM 表格、代码高亮与复制、行内链接与排版）；2.7.0 代码块内置 JetBrains Mono + 修复管理员改名被冷却误拦。完整版本记录见 [`PROJECT_STATUS.md`](PROJECT_STATUS.md)。
+> 近期版本：2.0.0 深色主题；2.1.0 发布页模板一键插入；2.1.1 深色系统栏与胶囊磨砂修复；2.1.2 修复切主题后底部选中胶囊错位；2.1.3 深色底部导航配色改版（方案 B）；2.2.0 发现页公告（查看 / 管理员发布）；2.3.0 版本更新检查 + 公告未读红点；2.4.0 公告配图（单图 / 16:9 / 全屏查看）；2.5.0 公告只保留最新一条（发布即覆盖）；2.6.0 详情页 Markdown 增强（GFM 表格、代码高亮与复制、行内链接与排版）；2.7.0 代码块内置 JetBrains Mono + 修复管理员改名被冷却误拦。完整版本记录见本机 `PROJECT_STATUS.md`。
 
 ### 3. 演示账号
 
-| 账号 | 密码 | 说明 |
-| --- | --- | --- |
-| `admin@skillhub.local` | `Admin12345` | 管理员，能进管理端（审核 / 举报 / 下架） |
-| `demo@skillhub.local` | `Demo12345` | 小林，老作者，7 条已上架 + 3 条待审核 |
-| `zhangwei@skillhub.local` | `Zhang12345` | 张伟，3 条已上架 |
-| `linshu@skillhub.local` | `Lin12345` | 林舒，0 条作品 + 4 条收藏 |
-| `chenmo@skillhub.local` | `Chen12345` | 陈默，1 条待审核 + 2 条收藏 |
+| 账号 | 说明 |
+| --- | --- |
+| `admin@skillhub.local` | 管理员，能进管理端（审核 / 举报 / 下架） |
+| `demo@skillhub.local` | 小林，老作者，7 条已上架 + 3 条待审核 |
+| `zhangwei@skillhub.local` | 张伟，3 条已上架 |
+| `linshu@skillhub.local` | 林舒，0 条作品 + 4 条收藏 |
+| `chenmo@skillhub.local` | 陈默，1 条待审核 + 2 条收藏 |
 
 开发模式（`DEV_MODE=true`）下请求验证码会直接返回 `debugCode`，登录页会自动填入。
 
@@ -96,7 +96,7 @@ adb reverse tcp:8080 tcp:8080
 
 - 后端：`http://47.107.157.158:8080`（2026-12-27 迁移到新服务器），`/health` 正常。
 - Android：`deploy/SkillHub-2.8.0-release.apk`（2.8.0，内置新服务器地址；旧版 2.7.0 及更早版本已无法连接新服务器，需安装此包覆盖升级）。
-- 服务器、部署、备份、账号位置：见 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) 和 `deploy/交付说明.md`。
+- 服务器、部署、备份、账号位置：见本机 `PROJECT_STATUS.md` 和 `deploy/交付说明.md`。
 
 ## 设计要点
 

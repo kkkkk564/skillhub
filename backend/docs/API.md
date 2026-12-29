@@ -16,7 +16,8 @@
 数据库用本机 MySQL 8。首次部署先建库建账号（一次即可，需要 root）：
 
 ```bash
-mysql -u root -p < backend/sql/init.sql
+# 在仓库外复制并填写 init.sql，仅执行私有副本。
+mysql -u root -p < "/path/to/private/init.sql"
 ```
 
 然后编译启动：
@@ -28,7 +29,7 @@ java -jar target/skillhub-backend.jar --server.port=8000
 ```
 
 表结构由应用启动时的 `schema.sql` 自动创建（可重复执行），不需要手工建表。
-默认连 `jdbc:mysql://127.0.0.1:3306/skillhub`，账号 `skillhub / skillhub2026`。
+默认连 `jdbc:mysql://127.0.0.1:3306/skillhub`，账号 `skillhub`，密码由 `DB_PASSWORD` 注入。
 
 可选环境变量（括号内为默认值）：
 
@@ -37,7 +38,7 @@ java -jar target/skillhub-backend.jar --server.port=8000
 | `PORT` | `8000` | 监听端口 |
 | `DB_URL` | `jdbc:mysql://127.0.0.1:3306/skillhub?…` | JDBC 连接串（含 `createDatabaseIfNotExist=true`） |
 | `DB_USER` | `skillhub` | 数据库账号 |
-| `DB_PASSWORD` | `skillhub2026` | 数据库密码 |
+| `DB_PASSWORD` | 无默认值 | 数据库密码 |
 | `DEV_MODE` | `true` | 为 `true` 时验证码响应返回 `debugCode`，且视为已发送 |
 | `SEED_ENABLED` | `false` | 为 `true` 且库为空时写入演示数据 |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_SSL` | 空 / 465 / 空 / 空 / 空 / true | 不配则验证码只打日志 |
@@ -47,10 +48,10 @@ java -jar target/skillhub-backend.jar --server.port=8000
 
 演示数据（`SEED_ENABLED=true` 时）：
 
-| 角色 | 邮箱 | 密码 | 昵称 |
-| --- | --- | --- | --- |
-| 管理员 | `admin@skillhub.local` | `Admin12345` | 管理员 |
-| 普通用户 | `demo@skillhub.local` | `Demo12345` | 小林 |
+| 角色 | 邮箱 | 昵称 |
+| --- | --- | --- |
+| 管理员 | `admin@skillhub.local` | 管理员 |
+| 普通用户 | `demo@skillhub.local` | 小林 |
 
 演示技能：2 条已上架、2 条待审核（后两条用来试审核流程）。
 
@@ -302,7 +303,7 @@ POST /api/v1/auth/login/password  游客
 ```
 
 ```json
-{ "email": "user@example.com", "password": "User12345" }
+{ "email": "user@example.com", "password": "<password>" }
 ```
 
 - 没设过密码 → 400 `PASSWORD_NOT_SET`（提示改用验证码登录）。
@@ -326,13 +327,13 @@ POST /api/v1/auth/password    登录
 首次设置：
 
 ```json
-{ "newPassword": "User12345" }
+{ "newPassword": "<newPassword>" }
 ```
 
 已设过密码再改（必须带原密码）：
 
 ```json
-{ "newPassword": "User67890", "oldPassword": "User12345" }
+{ "newPassword": "<newPassword>", "oldPassword": "<oldPassword>" }
 ```
 
 - 密码 8–72 位，不强制大小写/符号组合。
@@ -347,7 +348,7 @@ POST /api/v1/auth/password/reset   游客
 ```
 
 ```json
-{ "email": "user@example.com", "code": "482913", "newPassword": "User67890" }
+{ "email": "user@example.com", "code": "482913", "newPassword": "<newPassword>" }
 ```
 
 200：返回 `Me`。成功后该账号**所有旧 token 失效**，客户端需重新登录。

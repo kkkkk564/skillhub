@@ -35,8 +35,30 @@ local.properties
 keystore.properties
 *.keystore
 *.jks
-prod.env
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
 deploy/
+
+# ---------- 本机运维记录与含凭据的旧脚本 ----------
+/PROJECT_STATUS.md
+/design/_token.txt
+/design/notice-image/post_240_notice.py
+/design/size-check/minimal-apk/build.ps1
+/tools/server-init.sh
+/tools/verify-server.sh
+
+# ---------- Agent 工作记录、本机工具与临时产物 ----------
+/.agent-work/
+/.workbuddy/memory/
+/tools/workbench/
+/tools/workbench-home/
+/tools/wb.ps1
+/design/_ann.txt
+/design/notice-image/_test.jpg
+/design/dark-nav/real/_ui.txt
 
 # ---------- 本地测试 / 明文账号 ----------
 test-output/

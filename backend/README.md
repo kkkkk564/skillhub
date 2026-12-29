@@ -23,10 +23,11 @@ Android 端请看 **[docs/API.md](docs/API.md)**（38 个接口 / 32 个业务�
 用 root 执行一次（建库 + 应用专用账号，只给 `skillhub` 库的权限）：
 
 ```bash
-mysql -u root -p < sql/init.sql
+# 在仓库外复制并填写 init.sql，仅执行私有副本。
+mysql -u root -p < "/path/to/private/init.sql"
 ```
 
-默认账号：`skillhub / skillhub2026`，库 `skillhub`（`utf8mb4` / `utf8mb4_0900_ai_ci`）。
+默认账号：`skillhub`，密码由 `DB_PASSWORD` 注入，库 `skillhub`（`utf8mb4` / `utf8mb4_0900_ai_ci`）。
 换库名或账号时，改 `application.yml` 的 `spring.datasource.*` 或设环境变量 `DB_URL` / `DB_USER` / `DB_PASSWORD`。
 
 ---
@@ -76,7 +77,7 @@ $env:SEED_ENABLED="true"
 | `PORT` | `8000` | 监听端口 |
 | `DB_URL` | `jdbc:mysql://127.0.0.1:3306/skillhub?…` | JDBC 连接串（含 `createDatabaseIfNotExist=true`） |
 | `DB_USER` | `skillhub` | 数据库账号 |
-| `DB_PASSWORD` | `skillhub2026` | 数据库密码 |
+| `DB_PASSWORD` | 无默认值 | 数据库密码 |
 | `DEV_MODE` | `true` | `true` 时验证码响应返回 `debugCode`，且视为发送成功 |
 | `SEED_ENABLED` | `false` | `true` 且 `users` 为空时写入演示数据 |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_SSL` | 空 / 465 / 空 / 空 / 空 / `true` | 不配则验证码只打日志 |
@@ -90,7 +91,7 @@ $env:SEED_ENABLED="true"
 | `PASSWORD_LOCK_MINUTES` | `15` | 锁定时长 |
 | `NICKNAME_COOLDOWN_DAYS` | `30` | 昵称改名冷却（管理员不受限） |
 | `TRUSTED_AUTHOR_THRESHOLD` | `3` | 信任作者阈值（已上架技能数） |
-| `CODE_PEPPER` | `skillhub-dev-pepper` | 验证码哈希用盐，**生产必须改** |
+| `CODE_PEPPER` | 生产须注入 | 验证码哈希用盐，**生产必须改** |
 | `DOWNLOAD_DIR` | `static` | APK 等安装包目录，映射到 `GET /download/**`（空值不注册；生产为 `/opt/skillhub/static`） |
 
 **生产部署务必**：`DEV_MODE=false`、`SEED_ENABLED=false`、自定义 `CODE_PEPPER`、配置 SMTP、`CORS_ORIGINS` 收敛到实际域名。
@@ -101,10 +102,10 @@ $env:SEED_ENABLED="true"
 
 `SEED_ENABLED=true` 且数据库为空时创建：
 
-| 角色 | 邮箱 | 密码 | 昵称 |
-| --- | --- | --- | --- |
-| 管理员 | `admin@skillhub.local` | `Admin12345` | 管理员 |
-| 普通用户 | `demo@skillhub.local` | `Demo12345` | 小林 |
+| 角色 | 邮箱 | 昵称 |
+| --- | --- | --- |
+| 管理员 | `admin@skillhub.local` | 管理员 |
+| 普通用户 | `demo@skillhub.local` | 小林 |
 
 技能：会议纪要整理 v1.0.0（已上架）、代码审查助手 v1.2.0（已上架）、旅行行程规划 v1.0.0（待审核）、英语邮件润色 v1.1.0（待审核）。
 

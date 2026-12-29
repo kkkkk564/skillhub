@@ -7,8 +7,8 @@
 | 项 | 旧默认 | 新默认 | 影响 |
 | --- | --- | --- | --- |
 | `DEV_MODE` | true | **false** | 验证码不再走接口返回；本地联调要显式设 true（用 `start-dev.ps1`） |
-| `DB_PASSWORD` | skillhub2026 | **无默认，必填** | 不设环境变量启动直接失败 |
-| `CODE_PEPPER` | skillhub-dev-pepper | 空（生产必填） | 生产务必注入随机长字符串 |
+| `DB_PASSWORD` | 固定开发值 | **无默认，必填** | 不设环境变量启动直接失败 |
+| `CODE_PEPPER` | 固定开发值 | 空（生产必填） | 生产务必注入随机长字符串 |
 | `PORT` | 8000 | 8080 | 与客户端默认地址一致 |
 | springdoc 文档页 | 开 | **关** | `/swagger-ui.html`、`/v3/api-docs` 默认 404 |
 | `/health` | 固定返回 ok | **探测数据库** | 数据库挂了返回 503，可直接做探活 |
@@ -18,7 +18,7 @@
 ## 1. 服务器准备
 
 - JDK 17、MySQL 8
-- 把 `backend/sql/init.sql` 中两处 `CHANGE_ME_STRONG_PASSWORD` 替换为强密码后执行：
+- 在仓库外复制 `backend/sql/init.sql`，把私有副本中两处 `CHANGE_ME_STRONG_PASSWORD` 替换为强密码后执行：
   `mysql -u root -p < init.sql`
 - 应用与 MySQL 不同机时：改 init.sql 里账号 host 为应用服务器 IP，`DB_URL` 开启 SSL
   （`useSSL=true&requireSSL=true`，去掉 `allowPublicKeyRetrieval`），MySQL 端口只对应用服务器开放
@@ -26,7 +26,7 @@
   - `DB_PASSWORD`：与 init.sql 一致
   - `CODE_PEPPER`：`openssl rand -hex 32` 生成
   - `SMTP_*`：真实发信邮箱（不配则注册/验证码登录/找回密码不可用）
-- **不要迁移本地开发库**：里面有 Admin12345 等弱密码演示账号。生产保持 `SEED_ENABLED=false`；
+- **不要迁移本地开发库**：其中的演示账号使用固定密码。生产保持 `SEED_ENABLED=false`；
   管理员账号上线后单独创建并设强密码
 
 ## 2. 构建与启动
