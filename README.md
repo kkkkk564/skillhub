@@ -1,115 +1,37 @@
-# SkillHub — 技能共享平台（后端 + Android 客户端）
+# SkillHub · 技能共享平台
 
-把「技能」写成一份 Markdown 文件（带 YAML 头部元信息）发出来，别人浏览、下载、拿走用。
-只做 **看 → 拿 → 发** 三件事，不运行技能。
+SkillHub 让用户把可复用的工作方法写成 Markdown 文件，发布后供其他人浏览、复制和下载。例如，一份「会议纪要整理」技能可以同时保存版本号、输入要求和输出范例，下载后仍是一份可编辑的文档。[查看这份技能的原文](skills/meeting-minutes.md)
 
-- 后端：Java 17 + Spring Boot 3.2.5 + MySQL 8，已完成
-- Android 客户端：Kotlin + 原生 View（无 Compose、无三方库），本仓库新增
-- 产品需求：见 [`PRD.md`](PRD.md)
+**Android 客户端**使用 Kotlin 和原生 View 编写，负责编辑、预览和保存文件。**后端**使用 Java 17、Spring Boot 和 MySQL 8，负责校验内容、判定发布权限、记录审核结果和提供下载。
 
-> 项目文档见 [文档索引](docs/README.md)，Agent 协作约定见 [AGENTS.md](AGENTS.md)。本机运维交接见 `PROJECT_STATUS.md`。
-> 生产环境、账号与密钥位置、部署/回滚命令、已知问题都集中在那里。
-> 生产交付物在 `deploy/`（已 gitignore，含 APK/密钥/截图，不要提交）。
+## 一份技能如何从草稿变成下载文件
 
-## 目录结构
+下图取自三个实际页面，以新作者首次发布为例。截图中的技能分别展示各步骤的界面。
 
-```
-PROJECT_STATUS.md            当前状态 / 接手指南（优先读）
-backend/                     Spring Boot 后端
-  src/main/java/…            业务代码
-  docs/API.md                完整接口契约（1092 行，含错误码表）
-  sql/init.sql               建库建表
-  target/                    构建产物（已 .gitignore）
+| 作者发布 | 管理员审核 | 用户下载 |
+| --- | --- | --- |
+| <img src="docs/shots/publish.png" width="220" alt="发布页，上方提示必填字段，下方是 Markdown 编辑器和发布按钮"> | <img src="docs/shots/admin-detail.png" width="220" alt="旅行行程规划的待审核详情，底部可选驳回或通过审核"> | <img src="docs/shots/detail.png" width="220" alt="周报生成器的详情页，底部右侧是下载 md 按钮"> |
+| 作者填写名称、简介和正文，点击「发布」。服务端校验文件，新作者的提交进入待审核队列。 | 管理员阅读正文后通过审核，技能随即上架。驳回时须填写原因，作者可修改后重新提交。 | 用户在发现页找到已上架技能，登录后从详情页点击「下载 md」，保存带名称、版本号和正文的文件。 |
 
-android-env/                 构建脚本与 Android 工程
-  build.cmd / install.cmd    编译 / 装机脚本（Windows）
-  project/skillhub/          ★ Android 客户端源码
-  project/hello/             空模板工程（脚手架参考）
-  gradle-home/ gradle-8.14.3/   本机工具链与依赖缓存，已 .gitignore
+## 个人职责
 
-docs/
-  README.md                  文档总索引
-  design/DESIGN.md           视觉与交互设计规格（Design Tokens、12 页地图）
-  design/dark-theme/         深色主题方案、原型与真机截图
-  design/publish-template/   模板一键插入方案、原型与真机截图
-  design/interaction/        点击动效、液态玻璃方案与 HTML 原型
-  testing/                   功能测试报告
-  design/*.png               基础设计样张（Pillow 生成，mockup.py 可重跑）
-  shots/*.png                历史真机截图
-  IMPLEMENTATION.md          实现说明：页面↔接口映射、缺陷复盘、已知限制
-  DEPLOY.md                  生产部署步骤
-  HANDOVER.md                历史交接与重启步骤
-  ACCOUNTS.md                演示账号
-  seed-demo.sql              演示数据（13 条已上架 + 4 条待审核）
+我维护 SkillHub 仓库，参与 Android 发布页的迭代和回归测试。一个具体问题是，用户清空编辑器退出后，再次进入发布页，旧草稿会重新出现。我在同一次提交中更新了退出时的保存逻辑，并补上重新进入页面的测试，同时覆盖保留非空草稿和清理纯空白草稿的情况。[修复提交](https://github.com/kkkkk564/skillhub/commit/85bf0d917eaa519c576f48ab92f0b820914497a0) · [草稿回归测试](android-env/project/skillhub/app/src/test/java/com/skillhub/app/PublishDraftTest.kt)
 
-deploy/                      生产交付物（已 .gitignore，含 APK/密钥/截图）
+## 技术实现与验证
+
+| 问题 | 实现 | 对应测试 |
+| --- | --- | --- |
+| 哪些内容需要人工审核？ | 后端按作者当前已上架的作品数判定。普通作者默认满 3 条后可直接发布，管理员也可直发。审核时，状态变更和审计日志在同一事务内写入。[发布判定](backend/src/main/java/com/skillhub/service/SkillService.java#L131) · [审核事务](backend/src/main/java/com/skillhub/service/AdminService.java#L66) | [接口回归：作者分级、驳回、重提和通过](backend/scripts/audit_full.py) |
+| 更新已上架内容，与修改被驳回的稿件有什么区别？ | 已上架技能更新时，服务端要求版本号递增；被驳回的稿件允许保留原版本号重提。[版本检查](backend/src/main/java/com/skillhub/service/SkillService.java#L141) | [接口回归：同版本、版本回退及驳回后重提](backend/scripts/verify_d5.py) |
+| 手机上看到的内容与下载文件有何区别？ | 详情页把标题、表格和代码块渲染成原生控件。下载接口返回带 YAML 元信息的 Markdown，并在响应头中提供支持中文的文件名。[原生渲染](android-env/project/skillhub/app/src/main/java/com/skillhub/app/md/Markdown.kt) · [下载接口](backend/src/main/java/com/skillhub/web/SkillsController.java#L79) | [渲染测试](android-env/project/skillhub/app/src/test/java/com/skillhub/app/md/MdRenderTest.kt) · [下载响应头与正文断言](backend/scripts/audit_full.py#L270) |
+
+## 本地验证
+
+从仓库根目录运行以下命令。后端测试需要 JDK 17 和 Maven；Android 测试需要 JDK 17、Gradle 8.14.3，并配置 Android SDK 34。
+
+```sh
+mvn -f backend/pom.xml test
+gradle -p android-env/project/skillhub :app:testDebugUnitTest
 ```
 
-## 跑起来
-
-### 1. 后端
-
-```powershell
-# 本地开发一键启动（自动设 DEV_MODE=true 与本地数据库账号）
-.\backend\start-dev.ps1
-```
-
-> 2026-11-20 安全整改后：`DEV_MODE` 默认 false、`DB_PASSWORD` 无默认值，裸 `java -jar` 会启动失败，
-> 本地请用 `start-dev.ps1`；生产部署见 [`docs/DEPLOY.md`](docs/DEPLOY.md)（`start-prod.ps1` + `prod.env`）。
-> `backend/run.cmd` 是 LF 换行且默认端口 8000，在 `cmd.exe` 下会被错行解析，别用。
-> 首次构建：`cd backend; mvn package -DskipTests`（Maven ≥ 3.6.3）。
-
-数据库初始化时，先在仓库外制作 `backend/sql/init.sql` 的私有副本并填入数据库口令，再执行：`mysql -u root -p < "/path/to/private/init.sql"`。
-
-### 2. Android 客户端
-
-```bash
-cd android-env/project/skillhub
-# local.properties 里写 sdk.dir=<你的 SDK 路径>
-../../build.cmd assembleDebug skillhub
-# 产物：app/build/outputs/apk/debug/app-debug.apk
-```
-
-客户端默认连 `http://127.0.0.1:8080`，真机调试用 USB 隧道：
-
-```bash
-adb reverse tcp:8080 tcp:8080
-```
-
-> 真机联调注意：`adb reverse` 依赖存活的 adb server，adb server 重启或 DSH 会话结束后映射会丢失。若 App 提示网络错误、但 `http://127.0.0.1:8080/health` 正常，先执行 `adb reverse --list`；为空就补 `adb reverse tcp:8080 tcp:8080`。详见 `docs/HANDOVER.md` 第 6 节。
-
-> 近期版本：2.0.0 深色主题；2.1.0 发布页模板一键插入；2.1.1 深色系统栏与胶囊磨砂修复；2.1.2 修复切主题后底部选中胶囊错位；2.1.3 深色底部导航配色改版（方案 B）；2.2.0 发现页公告（查看 / 管理员发布）；2.3.0 版本更新检查 + 公告未读红点；2.4.0 公告配图（单图 / 16:9 / 全屏查看）；2.5.0 公告只保留最新一条（发布即覆盖）；2.6.0 详情页 Markdown 增强（GFM 表格、代码高亮与复制、行内链接与排版）；2.7.0 代码块内置 JetBrains Mono + 修复管理员改名被冷却误拦。完整版本记录见本机 `PROJECT_STATUS.md`。
-
-### 3. 演示账号
-
-| 账号 | 说明 |
-| --- | --- |
-| `admin@skillhub.local` | 管理员，能进管理端（审核 / 举报 / 下架） |
-| `demo@skillhub.local` | 小林，老作者，7 条已上架 + 3 条待审核 |
-| `zhangwei@skillhub.local` | 张伟，3 条已上架 |
-| `linshu@skillhub.local` | 林舒，0 条作品 + 4 条收藏 |
-| `chenmo@skillhub.local` | 陈默，1 条待审核 + 2 条收藏 |
-
-开发模式（`DEV_MODE=true`）下请求验证码会直接返回 `debugCode`，登录页会自动填入。
-
-## 生产环境
-
-- 后端：`http://47.107.157.158:8080`（2026-12-27 迁移到新服务器），`/health` 正常。
-- Android：`deploy/SkillHub-2.8.0-release.apk`（2.8.0，内置新服务器地址；旧版 2.7.0 及更早版本已无法连接新服务器，需安装此包覆盖升级）。
-- 服务器、部署、备份、账号位置：见本机 `PROJECT_STATUS.md` 和 `deploy/交付说明.md`。
-
-## 设计要点
-
-- 浅灰底 `#F4F5F7` + 纯白 18dp 圆角卡片，不用阴影，靠 1dp `#E2E5EB` 描边分层
-- 主色靛蓝 `#4F46E5`（绿色留给「已上架 / 成功」状态）
-- 底部悬浮 180×58dp 白色胶囊导航（发现 / 我的）+ 58dp 靛蓝 FAB（发布）
-- 顶栏 30sp 超粗标题 + 42dp 圆形图标按钮；⋮ 是下拉浮层（PopupWindow），不是弹窗
-- 弹窗统一走自研 `ui/Dialog.kt`（22dp 圆角、危险操作红色胶囊）
-
-详见 [`docs/design/DESIGN.md`](docs/design/DESIGN.md)。
-
-## 已知限制
-
-- 带输入框的高弹窗在键盘弹起时底部按钮会被遮挡（先按返回键收键盘再提交）
-- Markdown 渲染支持标题 / 列表 / 引用 / 代码块 / 行内粗体与代码，不支持表格和图片
-- 管理端暂无独立审计日志页面；封禁/解封会写入 `audit_logs`，人员管理首版不做搜索和筛选
+要在手机上走通上述流程，请先配置 MySQL 和后端环境变量，再启动本地服务。Android 调试版默认连接 `127.0.0.1:8080`，USB 真机可用 `adb reverse tcp:8080 tcp:8080` 转发到开发机。[后端启动说明](backend/README.md) · [Android 构建说明](android-env/README.md) · [API 契约](backend/docs/API.md)
