@@ -48,6 +48,12 @@ public class SkillsController {
         return skillService.detail(id, me);
     }
 
+    /** 联系作者：登录后按需返回作者邮箱；邮箱不进入通用详情接口。 */
+    @GetMapping("/{id}/author-contact")
+    public Dtos.AuthorContact authorContact(@PathVariable long id, @Auth CurrentUser me) {
+        return skillService.authorContact(id, me);
+    }
+
     /** 发布。新作者进 pending，信任作者 / 管理员直接 published。 */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

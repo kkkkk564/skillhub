@@ -8,11 +8,9 @@
 
 ```
 android-env\
-├─ dist\gradle-8.14.3-bin.zip       Gradle 发行包原件（131 MB，已校验 SHA256）
 ├─ gradle-8.14.3\                  解压后的 Gradle 8.14.3
-├─ gradle-home\                    GRADLE_USER_HOME：AGP / Kotlin / AndroidX 依赖缓存（约 750 MB）
+├─ gradle-home\                    GRADLE_USER_HOME：AGP / Kotlin / AndroidX 依赖缓存
 ├─ user-home\                      ANDROID_USER_HOME：debug.keystore 等（不再写 C:\Users\...\.android）
-├─ logs\                           构建日志
 ├─ project\hello\                  Hello 工程（模板 + 冒烟验证用）
 ├─ build.cmd                       构建
 └─ install.cmd                     装到手机并启动

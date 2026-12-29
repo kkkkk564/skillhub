@@ -1,5 +1,5 @@
 server:
-  port: ${PORT:8000}
+  port: ${PORT:8080}
   shutdown: graceful
 
 spring:
@@ -8,7 +8,8 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/skillhub?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
     username: ${DB_USER:skillhub}
-    password: ${DB_PASSWORD:skillhub2026}
+    # 生产必须通过环境变量注入强密码，不提供默认值（未设置则启动失败）
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       pool-name: skillhub-mysql
@@ -31,7 +32,8 @@ spring:
       enabled: false
 
 app:
-  dev-mode: ${DEV_MODE:true}
+  # 生产默认关闭；本地开发联调时设 DEV_MODE=true
+  dev-mode: ${DEV_MODE:false}
   token-ttl-days: ${TOKEN_TTL_DAYS:30}
   code-ttl-minutes: ${CODE_TTL_MINUTES:10}
   code-interval-seconds: ${CODE_INTERVAL_SECONDS:60}
@@ -41,8 +43,12 @@ app:
   password-lock-minutes: ${PASSWORD_LOCK_MINUTES:15}
   nickname-cooldown-days: ${NICKNAME_COOLDOWN_DAYS:30}
   trusted-author-threshold: ${TRUSTED_AUTHOR_THRESHOLD:3}
-  code-pepper: ${CODE_PEPPER:skillhub-dev-pepper}
+  admin-contact-email: ${ADMIN_CONTACT_EMAIL:2630307115@qq.com}
+  # 生产务必设置随机长字符串；本地开发可不设（空盐兜底）
+  code-pepper: ${CODE_PEPPER:}
   cors-origins: ${CORS_ORIGINS:*}
+  # 版本更新：/download/** 映射到这个目录（version.json + APK），留空则不开放
+  download-dir: ${DOWNLOAD_DIR:static}
   smtp:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:465}
@@ -53,7 +59,16 @@ app:
   seed:
     enabled: ${SEED_ENABLED:false}
 
+# 接口文档默认关闭（鉴权拦截器只覆盖 /api/**，文档页匿名可见）；需要时设环境变量打开
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+
 logging:
   level:
     root: INFO
     com.skillhub: INFO
+  file:
+    name: ${LOG_FILE:}

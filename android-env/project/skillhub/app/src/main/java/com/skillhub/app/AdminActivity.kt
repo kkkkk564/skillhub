@@ -11,6 +11,7 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.Enums
@@ -40,6 +41,8 @@ import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class AdminActivity : BaseActivity() {
@@ -59,6 +62,7 @@ class AdminActivity : BaseActivity() {
     private var refreshSeq = 0
     private var refreshStartedAt = 0L
     private var spin: ObjectAnimator? = null
+    private var autoRefreshJob: Job? = null
     private val loading by lazy { LoadingOverlay(this) }
 
     private val titles = arrayOf("待审核", "已下架", "举报")
@@ -118,7 +122,30 @@ class AdminActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (seen) reload() else seen = true
+        if (seen) reload(silent = true) else seen = true
+        startAutoRefresh()
+    }
+
+    override fun onPause() {
+        autoRefreshJob?.cancel()
+        autoRefreshJob = null
+        super.onPause()
+    }
+
+    /** 前台每 10 秒静默刷新当前页签；只在第一页、列表顶部时执行。 */
+    private fun startAutoRefresh() {
+        if (autoRefreshJob?.isActive == true) return
+        autoRefreshJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(10_000L)
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    page == 1 && !loadingMore && !refreshing &&
+                    scroll.scrollY <= dp(8) && job?.isActive != true
+                ) {
+                    reload(silent = true)
+                }
+            }
+        }
     }
 
     private fun select(i: Int) {
@@ -127,14 +154,14 @@ class AdminActivity : BaseActivity() {
         reload()
     }
 
-    private fun reload(manual: Boolean = false, seq: Int = 0) {
+    private fun reload(manual: Boolean = false, seq: Int = 0, silent: Boolean = false) {
         page = 1
         hasMore = false
         loadingMore = false
         job?.cancel()
-        // 手动刷新时先保留旧内容，等新数据回来再替换，避免整页先变空再弹出
-        if (!manual) list.removeAllViews()
-        load(manual, seq)
+        // 手动/静默刷新先保留旧内容，等新数据回来再替换，避免整页先变空再弹出
+        if (!manual && !silent) list.removeAllViews()
+        load(manual, seq, silent)
     }
 
     /** 右上角刷新：图标连续旋转 + 旧列表轻微压暗，数据回来后淡入新内容 */
@@ -212,9 +239,9 @@ class AdminActivity : BaseActivity() {
         load()
     }
 
-    private fun load(manual: Boolean = false, seq: Int = 0) {
+    private fun load(manual: Boolean = false, seq: Int = 0, silent: Boolean = false) {
         val p = page
-        if (p == 1 && !manual) loading.show(true)
+        if (p == 1 && !manual && !silent) loading.show(true)
         job = lifecycleScope.launch {
             try {
                 when (tab) {
@@ -222,33 +249,36 @@ class AdminActivity : BaseActivity() {
                         val j = Api.get("/admin/skills/pending", mapOf("page" to "$p", "pageSize" to "20"))
                         val items = j.arr("items").objs().map { Skill.from(it) }
                         hasMore = j.optBoolean("hasMore", false)
-                        renderSkills(items, p == 1)
+                        renderSkills(items, p == 1, animate = !silent)
                     }
                     1 -> {
                         val j = Api.get("/admin/skills/taken-down", mapOf("page" to "$p", "pageSize" to "20"))
                         val items = j.arr("items").objs().map { Skill.from(it) }
                         hasMore = j.optBoolean("hasMore", false)
-                        renderSkills(items, p == 1)
+                        renderSkills(items, p == 1, animate = !silent)
                     }
                     else -> {
                         val j = Api.get("/admin/reports", mapOf("page" to "$p", "pageSize" to "20"))
                         val items = j.arr("items").objs().map { ReportGroup.from(it) }
                         hasMore = j.optBoolean("hasMore", false)
-                        renderReports(items, p == 1)
+                        renderReports(items, p == 1, animate = !silent)
                     }
                 }
             } catch (e: Throwable) {
-                onApiError(e)
+                if (!silent) onApiError(e)
             } finally {
                 if (p == 1) {
-                    if (manual) scheduleFinishRefresh(seq) else loading.show(false)
+                    when {
+                        manual -> scheduleFinishRefresh(seq)
+                        !silent -> loading.show(false)
+                    }
                 }
                 loadingMore = false
             }
         }
     }
 
-    private fun renderSkills(items: List<Skill>, reset: Boolean) {
+    private fun renderSkills(items: List<Skill>, reset: Boolean, animate: Boolean = true) {
         // 手动刷新时旧列表要保留到数据返回，这里统一在替换瞬间清空
         if (reset) list.removeAllViews()
         if (reset && items.isEmpty()) {
@@ -264,15 +294,17 @@ class AdminActivity : BaseActivity() {
             list.addView(card, lp(-1, -2).also { it.bottomMargin = dp(11) })
         }
         // 与「我的」页一致：切换页签后卡片逐条淡入上移，替代整列直接弹出
-        if (reset && items.isNotEmpty()) list.staggerIn()
+        if (reset && animate && items.isNotEmpty()) list.staggerIn()
     }
 
     override fun onDestroy() {
+        autoRefreshJob?.cancel()
+        autoRefreshJob = null
         spin?.cancel()
         super.onDestroy()
     }
 
-    private fun renderReports(items: List<ReportGroup>, reset: Boolean) {
+    private fun renderReports(items: List<ReportGroup>, reset: Boolean, animate: Boolean = true) {
         if (reset) list.removeAllViews()
         if (reset && items.isEmpty()) {
             list.addView(emptyView(this, "没有待处理举报", "风平浪静"))
@@ -318,6 +350,6 @@ class AdminActivity : BaseActivity() {
 
             list.addView(card, lp(-1, -2).also { it.bottomMargin = dp(11) })
         }
-        if (reset && items.isNotEmpty()) list.staggerIn()
+        if (reset && animate && items.isNotEmpty()) list.staggerIn()
     }
 }

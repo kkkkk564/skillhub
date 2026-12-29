@@ -1,6 +1,7 @@
 package com.skillhub.service;
 
 import com.skillhub.config.AppProperties;
+import com.skillhub.repo.Announcements;
 import com.skillhub.repo.Audits;
 import com.skillhub.repo.Reports;
 import com.skillhub.repo.Skills;
@@ -33,19 +34,38 @@ public class Assembler {
         return hasAvatar ? "/api/v1/users/" + id + "/avatar?v=" + avatarUpdatedAt : null;
     }
 
+    /** 公告配图：有图才给地址，带更新时间做缓存版本；无图返回 null。 */
+    public static String announcementImageUrl(long id, String imageUpdatedAt) {
+        return imageUpdatedAt == null || imageUpdatedAt.isBlank()
+                ? null
+                : "/api/v1/announcements/" + id + "/image?v=" + imageUpdatedAt;
+    }
+
+    public Dtos.Announcement announcement(Announcements.Row row) {
+        return new Dtos.Announcement(row.id(), row.title(), row.content(), row.authorNickname(),
+                row.createdAt(), announcementImageUrl(row.id(), row.imageUpdatedAt()));
+    }
+
     public Dtos.Me me(Users.Row row) {
-        String canRenameAt = row.nicknameUpdatedAt() == null
+        String canRenameAt = "admin".equals(row.role()) || row.nicknameUpdatedAt() == null
                 ? row.createdAt()
                 : Times.of(Times.parse(row.nicknameUpdatedAt())
                         .plusSeconds(props.nicknameCooldownDays() * 86_400L));
         return new Dtos.Me(row.id(), row.email(), row.nickname(), row.avatarColor(), row.role(), row.status(),
                 row.passwordHash() != null, row.createdAt(), row.nicknameUpdatedAt(), canRenameAt,
-                avatarUrl(row.id(), row.hasAvatar(), row.avatarUpdatedAt()));
+                avatarUrl(row.id(), row.hasAvatar(), row.avatarUpdatedAt()), row.contactable());
     }
 
     public Dtos.AdminUser adminUser(Users.AdminRow row) {
         return new Dtos.AdminUser(row.id(), row.email(), row.nickname(), row.avatarColor(), row.role(),
-                row.status(), row.passwordHash() != null, row.createdAt(), row.skillCount());
+                row.status(), row.passwordHash() != null, row.createdAt(), row.skillCount(),
+                row.resolvedReportCount(), row.pendingReportCount());
+    }
+
+    public Dtos.AdminUserDetail adminUserDetail(Users.AdminRow row, int banThreshold, boolean canBan) {
+        return new Dtos.AdminUserDetail(row.id(), row.email(), row.nickname(), row.avatarColor(), row.role(),
+                row.status(), row.passwordHash() != null, row.createdAt(), row.skillCount(),
+                row.resolvedReportCount(), row.pendingReportCount(), banThreshold, canBan);
     }
 
     public Dtos.SkillSummary summary(Skills.Row row, boolean favorited) {
@@ -57,8 +77,12 @@ public class Assembler {
     }
 
     public Dtos.SkillDetail detail(Skills.Row row, boolean favorited) {
+        return detail(row, favorited, false);
+    }
+
+    public Dtos.SkillDetail detail(Skills.Row row, boolean favorited, boolean authorContactable) {
         Dtos.SkillSummary summary = summary(row, favorited);
-        return Dtos.SkillDetail.from(summary, row.contentMd(), row.rejectReason());
+        return Dtos.SkillDetail.from(summary, row.contentMd(), row.rejectReason(), authorContactable);
     }
 
     public Dtos.SkillAdminDetail adminDetail(Skills.Row row, boolean favorited) {

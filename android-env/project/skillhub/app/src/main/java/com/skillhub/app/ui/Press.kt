@@ -55,11 +55,12 @@ object Motion {
 
 /** 墨晕颜色：常规靛蓝 12%、深底白 30%、危险红 12%、琥珀 14% */
 object Ink {
-    val primary = Motion.withAlpha(C.primary, 0.12f)
+    // getter：切主题后 C 换表，墨晕颜色须随之重算，不能类加载时缓存
+    val primary get() = Motion.withAlpha(C.primary, 0.12f)
     val onDark = Motion.withAlpha(Color.WHITE, 0.30f)
-    val danger = Motion.withAlpha(C.danger, 0.12f)
-    val warn = Motion.withAlpha(C.warn, 0.14f)
-    val neutral = Motion.withAlpha(C.text, 0.08f)
+    val danger get() = Motion.withAlpha(C.danger, 0.12f)
+    val warn get() = Motion.withAlpha(C.warn, 0.14f)
+    val neutral get() = Motion.withAlpha(C.text, 0.08f)
 }
 
 /**
@@ -109,7 +110,7 @@ fun View.pressable(
                     it.state = intArrayOf(android.R.attr.state_pressed, android.R.attr.state_enabled)
                 }
                 if (borderPress) {
-                    (rd?.getDrawable(0) as? GradientDrawable)?.setStroke(dp(1), 0xFFC9CEDA.toInt())
+                    (rd?.getDrawable(0) as? GradientDrawable)?.setStroke(dp(1), if (C.isDark) C.hairline else 0xFFC9CEDA.toInt())
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -240,7 +241,7 @@ fun Activity.motionToast(msg: String, dotColor: Int = C.ok) {
         layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).also { it.rightMargin = dp(8) }
         background = ovalBg(dotColor)
     })
-    pill.addView(tv(msg, 13f, C.white))
+    pill.addView(tv(msg, 13f, C.toastInk))
     val wrap = FrameLayout(this).apply {
         addView(pill, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL))
     }
@@ -269,10 +270,15 @@ fun View.popIn() {
 }
 
 /** 分段控件：灰轨道 + 白色滑块平移，替代整块重建 */
-class SegmentedTabs(ctx: android.content.Context, private val labels: Array<String>) : FrameLayout(ctx) {
+class SegmentedTabs(
+    ctx: android.content.Context,
+    private val labels: Array<String>,
+    private val icons: Array<Ico>? = null,
+) : FrameLayout(ctx) {
 
     private val thumb = View(ctx)
     private val texts = ArrayList<TextView>()
+    private val iconViews = ArrayList<IconView>()
     var active = 0
         private set
     var onSelect: ((Int) -> Unit)? = null
@@ -280,22 +286,43 @@ class SegmentedTabs(ctx: android.content.Context, private val labels: Array<Stri
     init {
         background = roundBg(C.track, 14)
         setPadding(dp(4), dp(4), dp(4), dp(4))
-        thumb.background = roundBg(C.card, 11)
+        thumb.background = roundBg(C.segThumb, 11)
         addView(thumb, LayoutParams(0, -1))
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         for ((i, label) in labels.withIndex()) {
             val t = TextView(ctx).apply {
                 text = label
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (icons != null) 13f else 14f)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                isClickable = true
-                setOnClickListener { select(i) }
+                isClickable = icons == null
+                if (icons == null) setOnClickListener { select(i) }
             }
             texts.add(t)
-            row.addView(t, LinearLayout.LayoutParams(0, -1, 1f))
+            val ico = icons?.getOrNull(i)
+            if (ico != null) {
+                val iv = IconView(ctx, ico, 14, C.text2)
+                iconViews.add(iv)
+                val cell = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    setOnClickListener { select(i) }
+                    addView(iv, LinearLayout.LayoutParams(dp(14), dp(14)).also { it.rightMargin = dp(6) })
+                    addView(t, LinearLayout.LayoutParams(-2, -2))
+                }
+                row.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+            } else {
+                row.addView(t, LinearLayout.LayoutParams(0, -1, 1f))
+            }
         }
         addView(row, LayoutParams(-1, -1))
+        applyColors(false)
+    }
+
+    /** 静默设初始选中项（不触发 onSelect / 动画）：深色首帧需直接落在深色槽 */
+    fun preset(i: Int) {
+        active = i.coerceIn(0, labels.size - 1)
         applyColors(false)
     }
 
@@ -310,6 +337,10 @@ class SegmentedTabs(ctx: android.content.Context, private val labels: Array<Stri
         for ((i, t) in texts.withIndex()) {
             t.setTextColor(if (i == active) C.text else C.text2)
             t.setTypeface(t.typeface, if (i == active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        for ((i, iv) in iconViews.withIndex()) {
+            iv.tint = if (i == active) C.text else C.text2
+            iv.invalidate()
         }
         layoutThumb(animate)
     }

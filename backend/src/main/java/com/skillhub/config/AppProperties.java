@@ -19,6 +19,8 @@ public record AppProperties(
         int trustedAuthorThreshold,
         String codePepper,
         String corsOrigins,
+        /** 版本更新用的静态目录（version.json 与 APK），空表示不开放 /download/**。 */
+        String downloadDir,
         Smtp smtp,
         Seed seed
 ) {

@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_color        VARCHAR(16)  NOT NULL DEFAULT '#5B8DEF',
     role                VARCHAR(16)  NOT NULL DEFAULT 'user',
     status              VARCHAR(16)  NOT NULL DEFAULT 'active',
+    contactable         TINYINT      NOT NULL DEFAULT 1,
     failed_attempts     INT          NOT NULL DEFAULT 0,
     locked_until        VARCHAR(32)           DEFAULT NULL,
     nickname_updated_at VARCHAR(32)           DEFAULT NULL,
@@ -16,6 +17,30 @@ CREATE TABLE IF NOT EXISTS users (
     PRIMARY KEY (id),
     UNIQUE (email),
     UNIQUE (nickname)
+);
+
+CREATE TABLE IF NOT EXISTS announcements (
+    id               BIGINT       NOT NULL AUTO_INCREMENT,
+    author_id        BIGINT       NOT NULL,
+    title            VARCHAR(60)  NOT NULL,
+    content          VARCHAR(2000) NOT NULL,
+    created_at       VARCHAR(32)  NOT NULL,
+    image_data       CLOB                  DEFAULT NULL,
+    image_mime       VARCHAR(32)           DEFAULT NULL,
+    image_updated_at VARCHAR(32)           DEFAULT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_announcements_author FOREIGN KEY (author_id) REFERENCES users (id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    admin_id    BIGINT       NOT NULL,
+    action      VARCHAR(40)  NOT NULL,
+    target_type VARCHAR(16)  NOT NULL,
+    target_id   BIGINT       NOT NULL,
+    note        VARCHAR(300)          DEFAULT NULL,
+    created_at  VARCHAR(32)  NOT NULL,
+    PRIMARY KEY (id)
 );
 
 CREATE TABLE IF NOT EXISTS skills (

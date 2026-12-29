@@ -21,9 +21,12 @@ import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
 import com.skillhub.app.net.Me
+import com.skillhub.app.net.UpdateChecker
+import com.skillhub.app.net.s
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
 import com.skillhub.app.ui.C
+import com.skillhub.app.ui.ContactDialog
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.avatar
 import com.skillhub.app.ui.dp
@@ -32,6 +35,8 @@ import com.skillhub.app.ui.lp
 import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
 import com.skillhub.app.ui.roundBtn
+import com.skillhub.app.ui.SegmentedTabs
+import com.skillhub.app.ui.Theme
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
@@ -44,6 +49,7 @@ import com.skillhub.app.ui.Dlg
 class SettingsActivity : BaseActivity() {
 
     private lateinit var body: LinearLayout
+    private var contactSaving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,40 +211,117 @@ class SettingsActivity : BaseActivity() {
             body.addView(nickCard, lp(-1, -2).also { it.topMargin = dp(12) })
         }
 
-        val serverCard = card()
-        val sHead = vcol().apply { setPadding(dp(16), dp(14), dp(16), dp(6)) }
-        sHead.addView(tv("后端地址", 14.5f, C.text, bold = true))
-        sHead.addView(tv("USB 调试时用 adb reverse tcp:8080 tcp:8080，就能填 127.0.0.1", 11.5f, C.text3).also {
-            it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(4) }
-            it.setLineSpacing(dp(3).toFloat(), 1f)
+        // 外观：登录态之外，游客也能切换主题
+        body.addView(tv("外观", 11.5f, C.text3, bold = true).apply {
+            layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(20); p.leftMargin = dp(4) }
         })
-        serverCard.addView(sHead)
-        val sRow = hrow().apply { setPadding(dp(16), dp(6), dp(16), dp(14)) }
-        val urls = EditText(this).apply {
-            setText(Session.baseUrl)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            setTextColor(C.text)
-            setPadding(dp(14), 0, dp(14), 0)
-            background = roundBg(C.bg, 12)
-            isSingleLine = true
-            includeFontPadding = false
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
+        val appearCard = card()
+        val apHead = vcol().apply { setPadding(dp(16), dp(16), dp(16), dp(12)) }
+        apHead.addView(tv("主题外观", 14.5f, C.text, bold = true))
+        apHead.addView(tv("浅色与深色，切换后立即生效，选择会保存在本机", 11.5f, C.text3).also {
+            it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(4) }
+            it.setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        appearCard.addView(apHead)
+        val themeSeg = SegmentedTabs(this, arrayOf("浅色", "深色"), arrayOf(Ico.SUN, Ico.MOON)).apply {
+            preset(if (Theme.isDark(this@SettingsActivity)) 1 else 0)
+            onSelect = { i -> switchTheme(i == 1) }
         }
-        sRow.addView(urls, LinearLayout.LayoutParams(0, dp(44), 1f))
-        sRow.addView(tv("保存", 13f, C.white, bold = true).apply {
-            gravity = Gravity.CENTER
-            background = roundBg(C.primary, 12)
-            isClickable = true
-            setOnClickListener {
-                val v = urls.text.toString().trim()
-                if (!v.startsWith("http")) { toast("地址要以 http:// 开头"); return@setOnClickListener }
-                Session.baseUrl = v
-                toast("已保存，重新进入页面生效")
+        appearCard.addView(themeSeg, lp(-1, dp(40)).also {
+            it.leftMargin = dp(16); it.rightMargin = dp(16); it.bottomMargin = dp(16)
+        })
+        body.addView(appearCard, lp(-1, -2).also { it.topMargin = dp(8) })
+
+        // 关于：游客也能检查更新
+        body.addView(tv("关于", 11.5f, C.text3, bold = true).apply {
+            layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(20); p.leftMargin = dp(4) }
+        })
+        val aboutCard = card()
+        aboutCard.addView(rowItem("检查更新", "v${BuildConfig.VERSION_NAME}") { checkUpdate() })
+        body.addView(aboutCard, lp(-1, -2).also { it.topMargin = dp(8) })
+
+        if (me != null) {
+            body.addView(tv("隐私", 11.5f, C.text3, bold = true).apply {
+                layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(20); p.leftMargin = dp(4) }
+            })
+            val privacyCard = card()
+            val contactRow = hrow().apply {
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                setOnClickListener { toggleContactable() }
             }
-            pressable(scale = 0.94f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 12f)
-        }, lp(dp(64), dp(44)).also { it.leftMargin = dp(10) })
-        serverCard.addView(sRow)
-        body.addView(serverCard, lp(-1, -2).also { it.topMargin = dp(12) })
+            val contactCol = vcol()
+            contactCol.addView(tv("允许联系", 14.5f, C.text, bold = true))
+            contactCol.addView(tv(
+                if (me.contactable) "开启后其他登录用户可在你的技能页看到邮箱"
+                else "已关闭：详情页不会显示邮件按钮",
+                11.5f, C.text3,
+            ).also {
+                it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(4) }
+                it.setLineSpacing(dp(2).toFloat(), 1f)
+            })
+            contactRow.addView(contactCol, LinearLayout.LayoutParams(0, -2, 1f))
+            contactRow.addView(switchView(me.contactable), lp(dp(46), dp(26)).also { it.leftMargin = dp(12) })
+            contactRow.pressable(scale = 1f, radiusDp = 18f)
+            privacyCard.addView(contactRow)
+            body.addView(privacyCard, lp(-1, -2).also { it.topMargin = dp(8) })
+
+            if (me.isAdmin) {
+                body.addView(tv("管理", 11.5f, C.text3, bold = true).apply {
+                    layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(20); p.leftMargin = dp(4) }
+                })
+                val manageCard = card()
+                manageCard.addView(rowItem("人员管理", "查看全部用户") {
+                    startActivity(Intent(this@SettingsActivity, UserManageActivity::class.java))
+                })
+                body.addView(manageCard, lp(-1, -2).also { it.topMargin = dp(8) })
+            }
+
+            body.addView(tv("帮助", 11.5f, C.text3, bold = true).apply {
+                layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(20); p.leftMargin = dp(4) }
+            })
+            val helpCard = card()
+            helpCard.addView(rowItem("联系管理员", "账号、举报与使用问题") { loadSupportContact() })
+            body.addView(helpCard, lp(-1, -2).also { it.topMargin = dp(8) })
+        }
+
+        if (BuildConfig.DEBUG) {
+            val serverCard = card()
+            val sHead = vcol().apply { setPadding(dp(16), dp(14), dp(16), dp(6)) }
+            sHead.addView(tv("后端地址", 14.5f, C.text, bold = true))
+            sHead.addView(tv("USB 调试时用 adb reverse tcp:8080 tcp:8080，就能填 127.0.0.1", 11.5f, C.text3).also {
+                it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(4) }
+                it.setLineSpacing(dp(3).toFloat(), 1f)
+            })
+            serverCard.addView(sHead)
+            val sRow = hrow().apply { setPadding(dp(16), dp(6), dp(16), dp(14)) }
+            val urls = EditText(this).apply {
+                setText(Session.baseUrl)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setTextColor(C.text)
+                setPadding(dp(14), 0, dp(14), 0)
+                background = roundBg(C.bg, 12)
+                isSingleLine = true
+                includeFontPadding = false
+                inputType = InputType.TYPE_TEXT_VARIATION_URI
+            }
+            sRow.addView(urls, LinearLayout.LayoutParams(0, dp(44), 1f))
+            sRow.addView(tv("保存", 13f, C.white, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = roundBg(C.primary, 12)
+                isClickable = true
+                setOnClickListener {
+                    val v = urls.text.toString().trim()
+                    if (!v.startsWith("http")) { toast("地址要以 http:// 开头"); return@setOnClickListener }
+                    Session.baseUrl = v
+                    toast("已保存，重新进入页面生效")
+                }
+                pressable(scale = 0.94f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 12f)
+            }, lp(dp(64), dp(44)).also { it.leftMargin = dp(10) })
+            serverCard.addView(sRow)
+            body.addView(serverCard, lp(-1, -2).also { it.topMargin = dp(12) })
+        }
 
         if (Session.loggedIn) {
             body.addView(tv("退出登录", 15f, C.danger, bold = true).apply {
@@ -258,7 +341,7 @@ class SettingsActivity : BaseActivity() {
             }, lp(-1, dp(50)).also { it.topMargin = dp(20) })
         }
 
-        body.addView(tv("SkillHub Android v1.0.0", 11.5f, C.text3).apply {
+        body.addView(tv("SkillHub Android v${BuildConfig.VERSION_NAME}", 11.5f, C.text3).apply {
             gravity = Gravity.CENTER
             layoutParams = lp(-1, -2).also { it.topMargin = dp(18) }
         })
@@ -300,9 +383,73 @@ class SettingsActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- 动作
 
+    private fun switchView(checked: Boolean): FrameLayout {
+        val track = FrameLayout(this)
+        track.background = roundBg(if (checked) C.primary else C.graySoft, 13)
+        val knob = View(this)
+        knob.background = roundBg(C.white, 10)
+        knob.elevation = dp(1).toFloat()
+        val p = FrameLayout.LayoutParams(dp(20), dp(20))
+        p.gravity = Gravity.CENTER_VERTICAL
+        p.leftMargin = if (checked) dp(23) else dp(3)
+        track.addView(knob, p)
+        return track
+    }
+
+    private fun switchTheme(dark: Boolean) {
+        if (dark == Theme.isDark(this)) return
+        Theme.setDark(this, dark, if (dark) "已切换为深色模式" else "已切换为浅色模式")
+    }
+
+    private fun checkUpdate() {
+        toast("正在检查更新…")
+        lifecycleScope.launch { UpdateChecker.manualCheck(this@SettingsActivity) }
+    }
+
+    private fun toggleContactable() {
+        val me = Session.me ?: return
+        if (contactSaving) return
+        contactSaving = true
+        val target = !me.contactable
+        lifecycleScope.launch {
+            try {
+                val resp = Api.patch("/users/me/contactable", JSONObject().put("enabled", target))
+                Session.saveMe(Me.from(resp))
+                toast(if (target) "已开启允许联系" else "已关闭允许联系")
+            } catch (e: Throwable) {
+                onApiError(e)
+            } finally {
+                contactSaving = false
+                render()
+            }
+        }
+    }
+
+    private fun loadSupportContact() {
+        lifecycleScope.launch {
+            try {
+                val j = Api.get("/support/contact")
+                ContactDialog.show(
+                    this@SettingsActivity,
+                    title = "联系管理员",
+                    subtitle = "账号、举报与使用问题",
+                    name = "SkillHub 管理员",
+                    colorHex = "#5B8DEF",
+                    source = "负责账号与内容审核",
+                    email = j.s("email"),
+                    avatarName = "管理员",
+                    emailLabel = "管理员邮箱",
+                    footer = "邮箱用于账号、举报与使用问题；请勿发送营销内容。",
+                )
+            } catch (e: Throwable) {
+                onApiError(e)
+            }
+        }
+    }
+
     private fun editNickname() {
         val me = Session.me ?: return
-        if (me.canRenameAt != null) {
+        if (!me.isAdmin && me.canRenameAt != null) {
             val d = Time.parse(me.canRenameAt)
             if (d != null && d.time > System.currentTimeMillis()) {
                 toast("改名冷却中，可用时间 " + Time.date(me.canRenameAt))

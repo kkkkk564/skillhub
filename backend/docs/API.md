@@ -378,7 +378,7 @@ GET /api/v1/users/me          登录
 }
 ```
 
-- `canRenameAt`：下次可改昵称的时间。`<= now` 时「我的」页面才允许点修改。
+- `canRenameAt`：下次可改昵称的时间。`<= now` 时「我的」页面才允许点修改；管理员不受冷却限制，该值为注册时间（已过期）。
 - `avatarUrl`：上传过头像时为公开读地址（带 `v` 版本参数，换头像即换 URL）；未上传为 `null`，客户端回退字母色块。
 - `role == "admin"` 时客户端显示「审核列表」「举报列表」入口。
 
@@ -392,7 +392,7 @@ PATCH /api/v1/users/me        登录
 { "nickname": "新昵称" }
 ```
 
-- 30 天内只能改一次 → 409 `NICKNAME_COOLDOWN`（`details.canRenameAt`）。
+- 30 天内只能改一次 → 409 `NICKNAME_COOLDOWN`（`details.canRenameAt`）；管理员不受此限制。
 - 重名 → 409 `NICKNAME_TAKEN`；2–20 字符且无空格，否则 422。
 
 200：返回更新后的 `Me`。
@@ -867,11 +867,68 @@ GET /api/v1/admin/audit-logs?page=1&pageSize=20   管理员
 }
 ```
 
-`action` 取值：`skill.approve` `skill.reject` `skill.takedown` `skill.restore` `report.takedown` `report.dismiss` `user.ban` `user.unban`；`targetType` 为 `skill` 或 `user`。
+`action` 取值：`skill.approve` `skill.reject` `skill.takedown` `skill.restore` `report.takedown` `report.dismiss` `user.ban` `user.unban` `announcement.create`；`targetType` 为 `skill`、`user` 或 `announcement`。
 
-### 4.5 元信息
+### 4.5 公告
 
-#### 4.5.1 枚举字典
+#### 4.5.1 公告列表
+
+```
+GET /api/v1/announcements?page=1&pageSize=20   游客
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "title": "2.2.0 上线：公告功能",
+      "content": "「发现」页右上角新增公告按钮，点开即可查看管理员发布的最新公告。",
+      "authorNickname": "管理",
+      "createdAt": "2026-11-21T18:27:38.193Z",
+      "imageUrl": "/api/v1/announcements/1/image?v=2026-11-22T09:01:09.464Z"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 20,
+  "hasMore": false
+}
+```
+
+全站只保留最新一条公告：`items` 最多 1 条，`total` 为 0 或 1；作者注销后 `authorNickname` 返回「已注销用户」。空库返回 `items: []`，不是 404。`page` / `pageSize` 仅为兼容旧客户端保留：`page` 大于 1 时返回空 `items`，`total` 仍为 1。
+
+`imageUrl` 是可选的配图地址：公告没配图时为 `null`；配图后返回 `/api/v1/announcements/{id}/image?v={更新时间戳}`，客户端直接拼 `baseUrl` 加载。
+
+#### 4.5.2 发布公告
+
+```
+POST /api/v1/announcements   管理员
+```
+
+```json
+{ "title": "2.2.0 上线：公告功能", "content": "本次更新……", "imageBase64": "/9j/4AAQSkZJRgABAQ…" }
+```
+
+- 发布即覆盖：服务端在同一事务内先删除旧公告再插入新公告，全站始终只有一条；返回的 `id` 是新公告 id（递增），旧公告及其配图不再可访问。
+- `title` 必填、≤60 字；`content` 必填、≤1000 字；不合法返回 `422 VALIDATION_ERROR`。
+- `imageBase64` 选填：base64 编码的 JPEG / PNG / WebP。base64 字符串长度 ≤900,000 字符（请求校验，超限返回 `422 VALIDATION_ERROR`）；解码后必须 ≤660KB，超过返回 `400 IMAGE_TOO_LARGE`「配图不能超过 660KB，请换一张」；格式不认识返回 `400 IMAGE_INVALID`「仅支持 JPEG、PNG 或 WebP 图片」。
+- 非管理员 `403 ADMIN_ONLY`，未登录 `401 UNAUTHORIZED`。
+- 成功返回 `201` 与新建的 `Announcement`（含 `imageUrl`，无图时为 `null`），同时写入一条 `announcement.create` 审计日志；带图时审计备注追加「（含配图）」。
+
+#### 4.5.3 公告配图
+
+```
+GET /api/v1/announcements/{id}/image   游客
+```
+
+- 返回图片原始字节，`Content-Type` 为 `image/jpeg`、`image/png` 或 `image/webp`，`Cache-Control: public, max-age=86400`。
+- 公告不存在或没有配图返回 `404 NOT_FOUND`。
+- 与头像一样以 base64 存在 `announcements.image_data`，`image_mime` 记录格式、`image_updated_at` 用于缓存版本查询参数。
+
+### 4.6 元信息
+
+#### 4.6.1 枚举字典
 
 ```
 GET /api/v1/meta/enums   游客
@@ -879,7 +936,7 @@ GET /api/v1/meta/enums   游客
 
 见第 3 节。
 
-#### 4.5.2 健康检查
+#### 4.6.2 健康检查
 
 ```
 GET /health   游客
@@ -918,7 +975,7 @@ GET /health   游客
 | `hasPassword` | boolean | 是否已设置密码 |
 | `createdAt` | string | 注册时间 |
 | `nicknameUpdatedAt` | string? | 上次改名时间，从未改过为 `null` |
-| `canRenameAt` | string | 下次可改名时间 |
+| `canRenameAt` | string | 下次可改名时间；管理员为注册时间（已过期，不受冷却限制） |
 
 ### Auth
 
@@ -961,6 +1018,17 @@ GET /health   游客
 | --- | --- | --- |
 | `takedownReason` | string? | 下架原因 |
 | `authorId` | long | 作者 id（便于管理员跳转封禁） |
+
+### Announcement
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | long | 公告 id |
+| `title` | string | 标题，≤60 字 |
+| `content` | string | 正文（纯文本，换行保留），≤1000 字 |
+| `authorNickname` | string | 发布者昵称，注销后为「已注销用户」 |
+| `createdAt` | string | 发布时间（UTC ISO 毫秒 Z） |
+| `imageUrl` | string? | 配图地址（相对路径，带 `?v=` 版本参数）；无配图为 `null` |
 
 ### ReportItem
 
@@ -1109,6 +1177,9 @@ GET /health   游客
 
 | 日期 | 版本 | 说明 |
 | --- | --- | --- |
+| 2026-11-23 | v1.6 | 公告改为全站只保留最新一条：`POST /api/v1/announcements` 在同一事务内删除旧公告再插入新公告（发布即覆盖，id 递增）；`GET /api/v1/announcements` 最多返回 1 条，`page`/`pageSize` 仅兼容保留。接口数量不变 |
+| 2026-11-22 | v1.4 | 新增公告接口：`GET /api/v1/announcements`（游客，倒序分页）与 `POST /api/v1/announcements`（管理员，201，写 `announcement.create` 审计）；新增 `Announcement` DTO；接口 35 → 37、业务路径 30 → 31 |
+| 2026-11-22 | v1.5 | 公告支持配图：`Announcement` 增 `imageUrl`；`POST /api/v1/announcements` 接受 `imageBase64`（≤660KB，JPEG/PNG/WebP）；新增 `GET /api/v1/announcements/{id}/image`（游客，带 `Cache-Control`）；接口 37 → 38、业务路径 31 → 32 |
 | 2026-11-19 | v1.3 | 修复缺陷 D5：编辑已上架（`published`）技能时服务端比较 semver，version 未递增返回 409 `VERSION_MUST_INCREASE`（含 `details.currentVersion`）；待审核 / 驳回重提仍可用同版本。错误码 33 → 34 |
 | 2026-11-15 | v1.2 | 交付前审计通过：本文字段/错误码/枚举与实现逐项比对，91 项全绿（35 个接口 / 30 个业务路径、33 个错误码、8 组枚举、8 个 DTO）；无接口变更 |
 | 2026-11-15 | v1.1 | 数据库由 SQLite 切换为 MySQL 8（接口路径、字段、错误码完全不变，110 条用例重跑全绿）；启动方式与 `DB_*` 环境变量见 0.1 |

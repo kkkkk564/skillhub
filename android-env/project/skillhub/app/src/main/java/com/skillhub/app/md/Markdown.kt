@@ -1,14 +1,14 @@
 package com.skillhub.app.md
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
-import android.text.Spannable
-import android.text.SpannableStringBuilder
-import android.text.style.BackgroundColorSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
+import android.text.Layout
+import android.text.TextUtils
+import android.text.method.LinkMovementMethod
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -16,205 +16,379 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.res.ResourcesCompat
+import com.skillhub.app.R
 import com.skillhub.app.ui.C
+import com.skillhub.app.ui.Ico
+import com.skillhub.app.ui.IconView
+import com.skillhub.app.ui.Ink
 import com.skillhub.app.ui.dp
 import com.skillhub.app.ui.dpf
+import com.skillhub.app.ui.lp
+import com.skillhub.app.ui.pressable
 import com.skillhub.app.ui.roundBg
+import com.skillhub.app.ui.tv
 
 /**
- * Markdown 子集渲染器：标题 / 无序列表 / 有序列表 / 引用 / 分割线 / 代码块 / 行内粗体与代码。
- * 输出一个纵向 LinearLayout，可直接塞进卡片。
+ * 详情页 Markdown 渲染入口。
+ *
+ * 解析与渲染分离：[MdParser] 产出 [MdBlock]，这里只负责把块映射成原生 View。
+ * 不引 WebView / 第三方渲染库，保证滚动、选中、复制和主题切换都由现有 View 体系承担。
  */
 object Md {
 
-    /** 去掉开头的 YAML front matter（`---` 包裹的元信息块），发布正文里它只是元数据。 */
-    fun stripFrontMatter(md: String): String {
-        val norm = md.replace("\r\n", "\n").replace("\r", "\n")
-        val lines = norm.split('\n')
-        if (lines.isEmpty() || lines[0].trim() != "---") return norm
-        var end = -1
-        for (k in 1 until lines.size) {
-            val t = lines[k].trim()
-            if (t == "---" || t == "...") { end = k; break }
+    private var cachedSource: String? = null
+    private var cachedBlocks: List<MdBlock> = emptyList()
+
+    fun render(ctx: Context, markdown: String): LinearLayout = render(ctx, markdown, 0)
+
+    fun render(ctx: Context, markdown: String, maxWidthPx: Int): LinearLayout {
+        val blocks = blocks(markdown)
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
         }
-        if (end <= 0) return norm
-        return lines.subList(end + 1, lines.size).joinToString("\n").trimStart('\n')
-    }
+        val width = if (maxWidthPx > 0) {
+            maxWidthPx
+        } else {
+            ctx.resources.displayMetrics.widthPixels - dp(76)
+        }.coerceAtLeast(dp(240))
 
-    fun render(ctx: Context, md: String): LinearLayout {
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val lines = stripFrontMatter(md).split('\n')
-        var i = 0
-        var pendingBlank = false
-
-        while (i < lines.size) {
-            val raw = lines[i]
-            val line = raw.trimEnd()
-            val t = line.trim()
-
-            if (t.startsWith("```")) {
-                val buf = StringBuilder()
-                i++
-                while (i < lines.size && !lines[i].trim().startsWith("```")) {
-                    buf.append(lines[i]).append('\n')
-                    i++
-                }
-                i++
-                root.addView(codeBlock(ctx, buf.toString().trimEnd('\n')))
-                pendingBlank = false
-                continue
+        blocks.forEachIndexed { index, block ->
+            when (block) {
+                is MdBlock.Heading -> add(root, heading(ctx, block), if (index == 0) 0 else 16)
+                is MdBlock.Paragraph -> add(root, paragraph(ctx, block.text), 8)
+                is MdBlock.Code -> add(root, codeBlock(ctx, block), 10)
+                is MdBlock.Quote -> add(root, quote(ctx, block.text), 8)
+                is MdBlock.ListBlock -> add(root, list(ctx, block.items), 6)
+                is MdBlock.Table -> add(root, table(ctx, block, width), 10)
+                MdBlock.Divider -> add(root, divider(ctx), 12)
             }
-
-            when {
-                t.isEmpty() -> pendingBlank = true
-
-                t == "---" || t == "***" || t == "___" -> {
-                    root.addView(View(ctx).apply {
-                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
-                            .also { it.topMargin = dp(12); it.bottomMargin = dp(12) }
-                        setBackgroundColor(C.line)
-                    })
-                }
-
-                t.startsWith("#") -> {
-                    val level = t.takeWhile { it == '#' }.length.coerceAtMost(4)
-                    val body = t.drop(level).trim()
-                    val size = when (level) { 1 -> 20f; 2 -> 17f; 3 -> 15.5f; else -> 14.5f }
-                    val tv = ctx.mdText(body, size, C.text, bold = true)
-                    tv.layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).also { it.topMargin = if (root.childCount == 0) 0 else dp(14); it.bottomMargin = dp(6) }
-                    root.addView(tv)
-                }
-
-                t.startsWith(">") -> {
-                    val body = t.trimStart('>').trim()
-                    val row = LinearLayout(ctx).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).also { it.topMargin = dp(6) }
-                    }
-                    row.addView(View(ctx).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT)
-                        setBackground(roundBg(C.text3, 2))
-                    })
-                    val tv = ctx.mdText(body, 14.5f, C.text2)
-                    tv.setPadding(dp(10), 0, 0, 0)
-                    row.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    root.addView(row)
-                }
-
-                isBullet(t) || isOrdered(t) -> {
-                    val ordered = isOrdered(t)
-                    val body = if (ordered) t.replaceFirst(Regex("^\\d+[.)]\\s*"), "") else t.drop(2)
-                    val marker = if (ordered) t.takeWhile { it.isDigit() } + "." else "•"
-                    val row = LinearLayout(ctx).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                        ).also { it.topMargin = dp(5) }
-                    }
-                    val dot = TextView(ctx).apply {
-                        text = marker
-                        setTextColor(C.text3)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
-                        includeFontPadding = false
-                        gravity = Gravity.TOP
-                        minWidth = dp(18)
-                    }
-                    row.addView(dot, LinearLayout.LayoutParams(dp(18), ViewGroup.LayoutParams.WRAP_CONTENT))
-                    row.addView(
-                        ctx.mdText(body, 14.5f, C.body),
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    )
-                    root.addView(row)
-                }
-
-                else -> {
-                    val tv = ctx.mdText(t, 14.5f, C.body)
-                    tv.layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).also { it.topMargin = if (pendingBlank) dp(8) else dp(5) }
-                    root.addView(tv)
-                }
-            }
-            pendingBlank = false
-            i++
         }
         return root
     }
 
-    private fun isBullet(t: String) = t.startsWith("- ") || t.startsWith("* ") || t.startsWith("+ ")
+    fun parse(markdown: String): List<MdBlock> = blocks(markdown)
 
-    private fun isOrdered(t: String) = Regex("^\\d+[.)]\\s+").containsMatchIn(t)
+    fun stripFrontMatter(markdown: String): String = MdParser.stripFrontMatter(markdown)
 
-    private fun codeBlock(ctx: Context, code: String): View {
-        val tv = TextView(ctx).apply {
-            text = code
-            typeface = Typeface.MONOSPACE
+    private fun blocks(markdown: String): List<MdBlock> {
+        if (cachedSource == markdown) return cachedBlocks
+        val parsed = MdParser.parse(markdown)
+        cachedSource = markdown
+        cachedBlocks = parsed
+        return parsed
+    }
+
+    private fun add(root: LinearLayout, view: View, topDp: Int) {
+        view.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).also { it.topMargin = dp(topDp) }
+        root.addView(view)
+    }
+
+    private fun heading(ctx: Context, block: MdBlock.Heading): TextView {
+        val size = when (block.level) {
+            1 -> 20f
+            2 -> 17f
+            3 -> 15.5f
+            else -> 14.5f
+        }
+        return mdText(ctx, block.text, size, C.text, bold = true, lineHeightDp = 5)
+    }
+
+    private fun paragraph(ctx: Context, text: String): TextView =
+        mdText(ctx, text, 15f, C.body, lineHeightDp = 6)
+
+    private fun quote(ctx: Context, text: String): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundBg(C.soft, 8)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        val bar = View(ctx).apply {
+            background = roundBg(C.text3, 2)
+            layoutParams = LinearLayout.LayoutParams(dp(3), LinearLayout.LayoutParams.MATCH_PARENT)
+        }
+        row.addView(bar)
+        val body = mdText(ctx, text, 14f, C.text2, lineHeightDp = 5)
+        row.addView(body, lp(0, -2, 1f, l = 10))
+        return row
+    }
+
+    private fun list(ctx: Context, items: List<MdListItem>): LinearLayout {
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        items.forEach { item ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+                setPadding(dp(item.level * 16), 0, 0, 0)
+            }
+            val marker = TextView(ctx).apply {
+                text = item.marker
+                setTextColor(C.text2)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                typeface = Typeface.MONOSPACE
+                includeFontPadding = false
+                gravity = Gravity.TOP or Gravity.END
+                setPadding(0, dp(2), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(dp(26), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .also { it.rightMargin = dp(6) }
+            }
+            row.addView(marker)
+            val body = mdText(ctx, item.text, 14.5f, C.body, lineHeightDp = 5)
+            row.addView(body, lp(0, -2, 1f))
+            box.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).also { it.topMargin = dp(5) })
+        }
+        return box
+    }
+
+    private fun codeBlock(ctx: Context, block: MdBlock.Code): LinearLayout {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(C.codeBg, 10)
+            clipToOutline = true
+        }
+
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(11), dp(6), dp(7), dp(6))
+        }
+        val lang = TextView(ctx).apply {
+            text = CodeHighlighter.label(block.lang) ?: "CODE"
+            setTextColor(C.text3)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            typeface = ResourcesCompat.getFont(ctx, R.font.jetbrains_mono_bold)
+                ?: Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            includeFontPadding = false
+        }
+        head.addView(lang)
+        head.addView(View(ctx), lp(0, 1, 1f))
+
+        val copyLabel = TextView(ctx).apply {
+            text = "复制"
+            setTextColor(C.text2)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            includeFontPadding = false
+        }
+        val copyIcon = IconView(ctx, Ico.COPY, 13, C.text2)
+        val copy = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = roundBg(C.soft, 7)
+        }
+        copy.addView(copyIcon, LinearLayout.LayoutParams(dp(13), dp(13)).also { it.rightMargin = dp(4) })
+        copy.addView(copyLabel)
+        copy.pressable(scale = 1f, ink = Ink.neutral, radiusDp = 7f)
+        copy.setOnClickListener {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("code", block.code))
+            Toast.makeText(ctx, "代码已复制", Toast.LENGTH_SHORT).show()
+            copyLabel.text = "已复制"
+            copyLabel.setTextColor(C.okInk)
+            copyIcon.tint = C.okInk
+            copy.postDelayed({
+                copyLabel.text = "复制"
+                copyLabel.setTextColor(C.text2)
+                copyIcon.tint = C.text2
+            }, 1200)
+        }
+        head.addView(copy)
+        box.addView(head, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        box.addView(View(ctx).apply {
+            setBackgroundColor(C.hairline)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+        })
+
+        val body = TextView(ctx).apply {
+            text = CodeHighlighter.highlight(block.code, block.lang)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTextColor(C.body)
-            setLineSpacing(dpf(4f), 1f)
+            typeface = ResourcesCompat.getFont(ctx, R.font.jetbrains_mono_regular)
+                ?: Typeface.MONOSPACE
             includeFontPadding = false
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackground(roundBg(C.soft, 10))
-            isHorizontalScrollBarEnabled = true
+            setLineSpacing(dpf(4f), 1f)
+            setHorizontallyScrolling(true)
+            setTextIsSelectable(true)
+            setPadding(dp(12), dp(10), dp(12), dp(12))
         }
-        val hsv = HorizontalScrollView(ctx).apply {
+        val scroller = HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
-            addView(tv)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).also { it.topMargin = dp(8); it.bottomMargin = dp(4) }
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(body, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
         }
-        return hsv
+        box.addView(scroller, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        return box
     }
 
-    /** 解析行内 **粗体** 与 `代码`（去掉标记符本身） */
-    fun inline(ctx: Context, s: String): CharSequence {
-        val re = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
-        val sb = SpannableStringBuilder()
-        var last = 0
-        for (m in re.findAll(s)) {
-            sb.append(s, last, m.range.first)
-            val boldText = m.groups[1]?.value
-            val codeText = m.groups[2]?.value
-            val start = sb.length
-            if (boldText != null) {
-                sb.append(boldText)
-                sb.setSpan(
-                    StyleSpan(Typeface.BOLD), start, sb.length,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            } else if (codeText != null) {
-                sb.append(codeText)
-                sb.setSpan(
-                    TypefaceSpan("monospace"), start, sb.length,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-                sb.setSpan(
-                    BackgroundColorSpan(Color.parseColor("#F1F2F5")), start, sb.length,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-                sb.setSpan(
-                    ForegroundColorSpan(Color.parseColor("#B42318")), start, sb.length,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
+    private fun table(ctx: Context, block: MdBlock.Table, maxWidthPx: Int): LinearLayout {
+        val widths = columnWidths(ctx, block, maxWidthPx)
+        val total = widths.sum()
+        val table = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(C.card, 10, 1, C.hairline)
+            clipToOutline = true
+        }
+        table.addView(tableRow(ctx, block.header, widths, block.aligns, header = true))
+        table.addView(rowDivider(ctx))
+        block.rows.forEachIndexed { index, cells ->
+            table.addView(tableRow(ctx, cells, widths, block.aligns, header = false))
+            if (index != block.rows.lastIndex) table.addView(rowDivider(ctx))
+        }
+
+        val scroller = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(table, ViewGroup.LayoutParams(total, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val holder = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        holder.addView(scroller, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ))
+        if (total > maxWidthPx) {
+            holder.addView(TextView(ctx).apply {
+                text = "↔ 左右滑动查看完整表格"
+                setTextColor(C.text3)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                includeFontPadding = false
+                setPadding(dp(4), dp(5), 0, 0)
+            })
+        }
+        return holder
+    }
+
+    private fun tableRow(
+        ctx: Context,
+        cells: List<String>,
+        widths: IntArray,
+        aligns: List<TableAlign>,
+        header: Boolean,
+    ): LinearLayout {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            if (header) setBackgroundColor(C.soft)
+        }
+        for (index in widths.indices) {
+            val cell = mdText(
+                ctx,
+                cells.getOrElse(index) { "" },
+                13.5f,
+                if (header) C.text else C.body,
+                bold = header,
+                lineHeightDp = 4,
+            )
+            cell.setPadding(dp(10), dp(8), dp(10), dp(8))
+            cell.gravity = when (aligns.getOrElse(index) { TableAlign.LEFT }) {
+                TableAlign.LEFT -> Gravity.START or Gravity.TOP
+                TableAlign.CENTER -> Gravity.CENTER_HORIZONTAL or Gravity.TOP
+                TableAlign.RIGHT -> Gravity.END or Gravity.TOP
             }
-            last = m.range.last + 1
+            cell.textAlignment = when (aligns.getOrElse(index) { TableAlign.LEFT }) {
+                TableAlign.LEFT -> View.TEXT_ALIGNMENT_VIEW_START
+                TableAlign.CENTER -> View.TEXT_ALIGNMENT_CENTER
+                TableAlign.RIGHT -> View.TEXT_ALIGNMENT_VIEW_END
+            }
+            row.addView(cell, LinearLayout.LayoutParams(widths[index], LinearLayout.LayoutParams.WRAP_CONTENT))
         }
-        sb.append(s, last, s.length)
-        return sb
+        return row
     }
 
-    private fun Context.mdText(s: String, size: Float, color: Int, bold: Boolean = false): TextView =
-        TextView(this).apply {
-            text = inline(this@mdText, s)
+    private fun rowDivider(ctx: Context): View = View(ctx).apply {
+        setBackgroundColor(C.hairline)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+    }
+
+    private fun columnWidths(ctx: Context, block: MdBlock.Table, maxWidthPx: Int): IntArray {
+        val columns = block.header.size
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = dpf(13.5f)
+            typeface = Typeface.DEFAULT
+        }
+        val headerPaint = Paint(bodyPaint).apply { typeface = Typeface.DEFAULT_BOLD }
+        val widths = IntArray(columns)
+        val minWidth = dp(64)
+        val maxWidth = dp(220)
+        for (column in 0 until columns) {
+            var textWidth = headerPaint.measureText(plain(block.header[column]))
+            for (row in block.rows) {
+                textWidth = maxOf(textWidth, bodyPaint.measureText(plain(row.getOrElse(column) { "" })))
+            }
+            widths[column] = (textWidth + dp(20)).toInt().coerceIn(minWidth, maxWidth)
+        }
+
+        val available = maxWidthPx - dp(2)
+        var total = widths.sum()
+        if (total < available && total > 0) {
+            val extra = available - total
+            var used = 0
+            for (index in widths.indices) {
+                val add = extra * widths[index] / total
+                widths[index] += add
+                used += add
+            }
+            widths[widths.lastIndex] += extra - used
+            total = available
+        }
+        return widths
+    }
+
+    private fun plain(text: String): String = text
+        .replace(Regex("""!?\[([^\]]*)]\([^)]*\)"""), "$1")
+        .replace(Regex("""[`*_~]"""), "")
+
+    private fun divider(ctx: Context): View = View(ctx).apply {
+        setBackgroundColor(C.line)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+    }
+
+    private fun mdText(
+        ctx: Context,
+        text: String,
+        sizeSp: Float,
+        color: Int,
+        bold: Boolean = false,
+        lineHeightDp: Int = 6,
+    ): TextView {
+        val inline = InlineParser.render(text)
+        val view = TextView(ctx).apply {
             setTextColor(color)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
             if (bold) setTypeface(typeface, Typeface.BOLD)
             includeFontPadding = false
-            setLineSpacing(dpf(6f), 1f)
+            breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+            hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NORMAL
+            setLineSpacing(dpf(lineHeightDp), 1f)
+            ellipsize = null
+            maxLines = Int.MAX_VALUE
+            setText(inline.text)
+            if (inline.hasLink) {
+                movementMethod = LinkMovementMethod.getInstance()
+                isClickable = true
+                highlightColor = Color.TRANSPARENT
+            }
         }
+        if (TextUtils.isEmpty(inline.text)) view.text = ""
+        return view
+    }
 }

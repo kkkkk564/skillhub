@@ -17,6 +17,7 @@ class ApiException(
     val details: JSONObject? = null,
 ) : Exception(message) {
     val isUnauthorized get() = http == 401 || code == "UNAUTHORIZED" || code == "TOKEN_EXPIRED"
+    val isBanned get() = code == "ACCOUNT_BANNED"
 }
 
 object Api {

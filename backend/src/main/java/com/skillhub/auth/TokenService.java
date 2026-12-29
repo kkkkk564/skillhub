@@ -75,6 +75,20 @@ public class TokenService {
         }
     }
 
+    /** 是否为仍然有效、但账号已被封禁的 token；用于给出可识别的封禁提示。 */
+    public boolean isBanned(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        Integer count = jdbc.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM sessions s JOIN users u ON u.id = s.user_id
+                        WHERE s.token = ? AND s.expires_at > ? AND u.status = 'banned'
+                        """,
+                Integer.class, token, Times.now());
+        return count != null && count > 0;
+    }
+
     public void revokeAll(long userId) {
         jdbc.update("DELETE FROM sessions WHERE user_id = ?", userId);
     }

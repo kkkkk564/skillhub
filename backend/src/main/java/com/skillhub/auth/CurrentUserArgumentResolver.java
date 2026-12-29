@@ -22,6 +22,11 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
     @Override
     public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                   NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
+        Object banned = webRequest.getAttribute(AuthInterceptor.BANNED_ATTR, RequestAttributes.SCOPE_REQUEST);
+        if (Boolean.TRUE.equals(banned)) {
+            // token 本身有效，但账号已被封禁：给出可识别的错误，客户端展示封禁页。
+            throw ApiException.accountBanned();
+        }
         Object attribute = webRequest.getAttribute(AuthInterceptor.USER_ATTR, RequestAttributes.SCOPE_REQUEST);
         CurrentUser user = attribute instanceof CurrentUser cu ? cu : null;
         Auth annotation = parameter.getParameterAnnotation(Auth.class);

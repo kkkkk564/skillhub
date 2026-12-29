@@ -12,9 +12,12 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.Skill
+import com.skillhub.app.net.UpdateChecker
 import com.skillhub.app.net.arr
 import com.skillhub.app.net.i
 import com.skillhub.app.net.objs
@@ -25,6 +28,8 @@ import com.skillhub.app.ui.C
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.LoadingOverlay
 import com.skillhub.app.ui.NavPill
+import com.skillhub.app.ui.NoticeImage
+import com.skillhub.app.ui.NoticeSheet
 import com.skillhub.app.ui.SegmentedTabs
 import com.skillhub.app.ui.SkillCardView
 import com.skillhub.app.ui.Ink
@@ -45,7 +50,12 @@ import com.skillhub.app.ui.roundBtn
 import com.skillhub.app.ui.tv
 import com.skillhub.app.ui.vcol
 import com.skillhub.app.util.Time
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.skillhub.app.ui.dropdownMenu
 import kotlin.math.min
 
@@ -86,6 +96,23 @@ class MainActivity : BaseActivity() {
     private var minePreloadStarted = false
 
     private var activeTab = 0
+    private var autoRefreshJob: Job? = null
+    private var noticeDot: View? = null
+    private var noticePickCallback: ((String?) -> Unit)? = null
+
+    /** 发布公告时选配图：取到 URI 后压成 base64 再回给弹窗，避免主线程做重活。 */
+    private val pickNoticeImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val cb = noticePickCallback
+        noticePickCallback = null
+        if (uri == null) {
+            cb?.invoke(null)
+        } else {
+            lifecycleScope.launch {
+                val b64 = withContext(Dispatchers.IO) { NoticeImage.base64From(this@MainActivity, uri) }
+                cb?.invoke(b64)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,21 +157,53 @@ class MainActivity : BaseActivity() {
                 loadMine(reset = true)
             }
         }, 450L)
+
+        // 版本更新：静默检查，失败/跳过都不打扰
+        lifecycleScope.launch { UpdateChecker.silentCheck(this@MainActivity) }
     }
 
     override fun onResume() {
         super.onResume()
         val dirty = Session.consumeDirty()
-        val feedDirty = Session.consumeFeedDirty()
+        Session.consumeFeedDirty()
         // 发布 / 编辑 / 删除后「我的」也需要重新取数；先标脏，等切换到该页再加载。
         if (dirty) mineLoaded = false
-        if (activeTab == 1) loadMine(reset = true)
-        else if (dirty || feedDirty) {
-            loadFeed(reset = true)
-        }
+        // 从详情页 / 发布页 / 后台回到首页时总是拉一次第一页：
+        // 其他用户发布的新技能没有本地 dirty 标记，不能只靠标记判断。
+        // 已有列表时静默刷新，避免每次返回都整页闪一下“加载中”。
+        if (activeTab == 1) loadMine(reset = true) else loadFeed(reset = true, silent = feedItems.isNotEmpty())
+        refreshNoticeDot()
+        startAutoRefresh()
         panelHost.post {
             pill.markContentDirty()
             fabView.fabGlass()?.markContentDirty()
+        }
+    }
+
+    override fun onPause() {
+        autoRefreshJob?.cancel()
+        autoRefreshJob = null
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        autoRefreshJob?.cancel()
+        autoRefreshJob = null
+        super.onDestroy()
+    }
+
+    /** 前台每 10 秒静默刷新一次发现页；只在列表顶部且没有请求时执行，避免打断浏览。 */
+    private fun startAutoRefresh() {
+        if (autoRefreshJob?.isActive == true) return
+        autoRefreshJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(10_000L)
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                    activeTab == 0 && !feedLoading && feedScroll.scrollY <= dp(8)
+                ) {
+                    loadFeed(reset = true, silent = true)
+                }
+            }
         }
     }
 
@@ -189,6 +248,11 @@ class MainActivity : BaseActivity() {
                     }
                 }, 380L)
             }
+        } else {
+            // 从「我的」切回发现页时也拉一次，避免看到离开前的旧列表。
+            panelHost.postDelayed({
+                if (activeTab == 0 && !feedLoading) loadFeed(reset = true, silent = true)
+            }, 380L)
         }
     }
 
@@ -362,6 +426,7 @@ class MainActivity : BaseActivity() {
             topBar(
                 "发现", listOf(
                     roundBtn(Ico.SEARCH, onClick = { startActivity(Intent(this, SearchActivity::class.java)) }),
+                    noticeButton(),
                     moreBtn,
                 )
             )
@@ -388,30 +453,88 @@ class MainActivity : BaseActivity() {
         return panel
     }
 
+    /** 喇叭按钮 + 未读红点：公告列表真正加载出来后才写「已读」，红点随之消失 */
+    private fun noticeButton(): View {
+        val btn = roundBtn(Ico.NOTICE) { openNotice() }
+        val dot = View(this).apply {
+            background = roundBg(C.danger, 4.5f)
+            visibility = View.GONE
+        }
+        noticeDot = dot
+        val wrap = FrameLayout(this).apply {
+            addView(btn, FrameLayout.LayoutParams(dp(42), dp(42)))
+            addView(
+                dot,
+                FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP or Gravity.END).also {
+                    it.topMargin = dp(3)
+                    it.rightMargin = dp(3)
+                }
+            )
+        }
+        refreshNoticeDot()
+        return wrap
+    }
 
-    private fun loadFeed(reset: Boolean) {
+    private fun openNotice() {
+        NoticeSheet.show(
+            this,
+            { noticeDot?.visibility = View.GONE },
+            object : NoticeSheet.Picker {
+                override fun pick(onPicked: (String?) -> Unit) {
+                    noticePickCallback = onPicked
+                    pickNoticeImage.launch("image/*")
+                }
+            }
+        )
+    }
+
+    /** 和服务端最新公告 id 比一次；失败时保留原状态，不打扰用户 */
+    private fun refreshNoticeDot() {
+        val dot = noticeDot ?: return
+        lifecycleScope.launch {
+            try {
+                val j = Api.get("/announcements", mapOf("page" to "1", "pageSize" to "1"))
+                val newest = j.arr("items").objs().maxOfOrNull { it.optLong("id", 0L) } ?: 0L
+                dot.visibility = if (newest > Session.lastSeenNoticeId()) View.VISIBLE else View.GONE
+            } catch (e: Throwable) {
+                // 静默
+            }
+        }
+    }
+
+
+    private fun loadFeed(reset: Boolean, silent: Boolean = false) {
         if (feedLoading) return
         if (reset) {
-            feedItems.clear()
-            feedList.removeAllViews()
-            feedList.addView(feedFooter)
+            if (!silent) {
+                feedItems.clear()
+                feedList.removeAllViews()
+                feedList.addView(feedFooter)
+            }
             feedPage = 1
         }
         if (feedPage > 1 && !feedHasMore) return
+        val p = feedPage
         feedLoading = true
-        setFeedFooter("加载中…")
+        if (!silent) setFeedFooter("加载中…")
 
         lifecycleScope.launch {
             try {
                 val j = Api.get(
                     "/skills",
                     mapOf(
-                        "sort" to "new", "page" to feedPage.toString(), "pageSize" to "20"
+                        "sort" to "new", "page" to p.toString(), "pageSize" to "20"
                     )
                 )
                 val items = j.arr("items").objs().map { Skill.from(it) }
                 feedHasMore = j.optBoolean("hasMore", false)
-                val firstPage = feedPage == 1
+                val firstPage = p == 1
+                // 静默刷新要等请求成功后再替换，旧列表在加载期间保持可见；
+                // 网络失败时也不会把已有内容清空。
+                if (silent && firstPage) {
+                    feedItems.clear()
+                    feedList.removeAllViews()
+                }
                 feedItems.addAll(items)
                 for (s in items) addFeedCard(s)
                 if (feedItems.isEmpty()) {
@@ -420,12 +543,14 @@ class MainActivity : BaseActivity() {
                 // 页脚始终保持在列表末尾
                 feedList.removeView(feedFooter)
                 feedList.addView(feedFooter)
-                if (firstPage && items.isNotEmpty()) feedList.staggerIn()
+                if (firstPage && !silent && items.isNotEmpty()) feedList.staggerIn()
                 setFeedFooter(if (feedHasMore) "上拉加载更多" else if (feedItems.isNotEmpty()) "— 没有更多了 —" else "")
-                feedPage++
+                feedPage = p + 1
             } catch (e: Throwable) {
-                onApiError(e)
-                setFeedFooter("加载失败，点此重试", true) { loadFeed(reset = false) }
+                if (!silent) {
+                    onApiError(e)
+                    setFeedFooter("加载失败，点此重试", true) { loadFeed(reset = false) }
+                }
             } finally {
                 feedLoading = false
             }

@@ -39,9 +39,16 @@ class Dlg private constructor(private val ctx: Context) {
         private const val STYLE_PRIMARY = 0
         private const val STYLE_DANGER = 1
         private const val STYLE_TEXT = 2
-        private val DANGER_WORDS = setOf("删除", "退出", "退出登录", "下架", "下架技能", "驳回")
+        private val DANGER_WORDS = setOf("删除", "退出", "退出登录", "下架", "下架技能", "驳回", "封禁")
 
         fun builder(ctx: Context) = Dlg(ctx)
+
+        /** 存活弹窗注册表：原生 Dialog 不随 Activity recreate 自动消失，切主题前统一关掉防窗口泄漏 */
+        private val showing = java.util.Collections.synchronizedSet(mutableSetOf<Dialog>())
+
+        fun dismissAll() {
+            showing.toList().forEach { runCatching { it.dismiss() } }
+        }
     }
 
     fun setTitle(t: CharSequence?): Dlg = apply { title = t }
@@ -97,7 +104,9 @@ class Dlg private constructor(private val ctx: Context) {
         currentDialog = d
         d.setOnDismissListener {
             if (currentDialog === d) currentDialog = null
+            showing.remove(d)
         }
+        showing.add(d)
         d.show()
         return d
     }
@@ -221,7 +230,7 @@ class Dlg private constructor(private val ctx: Context) {
         if (hasPos) {
             val (bg, fg) = when (posStyle) {
                 STYLE_DANGER -> Pair(C.danger, C.white)
-                STYLE_TEXT -> Pair(0, C.primary)
+                STYLE_TEXT -> Pair(0, C.primaryInk)
                 else -> Pair(C.primary, C.white)
             }
             val pos = TextView(ctx).apply {

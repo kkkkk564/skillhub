@@ -1,5 +1,6 @@
 package com.skillhub.app
 
+import android.app.Dialog
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -19,6 +20,8 @@ import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
 import com.skillhub.app.net.SkillDetail
 import com.skillhub.app.net.s
+import com.skillhub.app.skill.SkillTemplate
+import com.skillhub.app.skill.SkillTemplates
 import com.skillhub.app.skill.SkillValidator
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
@@ -122,6 +125,15 @@ version: 1.0.0
         val head = hrow().apply { setPadding(dp(16), dp(15), dp(16), dp(13)) }
         head.addView(tv("Markdown 正文", 14f, C.text, bold = true))
         head.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        // 2.1.0 模板一键插入：入口在「导入」左侧，primarySoft 底微高亮。
+        // 先换底再 pressable——pressable 会把现有背景包进 Ripple，顺序反了墨晕就丢了
+        val tplChip = chip("模板", h = 30)
+        tplChip.setTextColor(C.primaryInk)
+        tplChip.background = roundBg(C.primarySoft, 15)
+        tplChip.isClickable = true
+        tplChip.setOnClickListener { showTemplatePicker() }
+        tplChip.pressable(scale = 0.94f, ink = com.skillhub.app.ui.Ink.primary, radiusDp = 15f)
+        head.addView(tplChip, lp(-2, dp(30)).also { it.rightMargin = dp(8) })
         // D4：导入只保留选择 .md 文件；粘贴用输入法长按即可，不再单独做入口
         val importChip = chip("导入", h = 30) { }
         importChip.setOnClickListener { pickMd.launch(arrayOf("text/markdown", "text/plain", "*/*")) }
@@ -270,12 +282,12 @@ version: 1.0.0
 
     // ------------------------------------------------------------ D4 导入
 
-    /** 编辑器已有内容时先确认，避免导入把没保存的草稿冲掉 */
-    private fun confirmOverwrite(apply: () -> Unit) {
+    /** 编辑器已有内容时先确认，避免导入/插模板把没保存的草稿冲掉 */
+    private fun confirmOverwrite(actionDesc: String = "导入", apply: () -> Unit) {
         if (editor.text.isBlank()) { apply(); return }
         Dlg.builder(this)
             .setTitle("替换当前内容？")
-            .setMessage("编辑器里已有内容，导入后会覆盖掉。")
+            .setMessage("编辑器里已有内容，${actionDesc}后会覆盖掉。")
             .setNegativeButton("取消", null)
             .setPositiveButton("替换") { _, _ -> apply() }
             .show()
@@ -326,6 +338,63 @@ version: 1.0.0
             okMsg + "，但没读到 name，请检查头部"
         }
         toast(tip)
+    }
+
+    // ------------------------------------------------------------ 2.1.0 模板一键插入
+
+    /** 模板选择层：复用 Dlg 白卡 + 自定义内容视图（Dlg 内部自带限高滚动），一行一个骨架 */
+    private fun showTemplatePicker() {
+        var picker: Dialog? = null
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        SkillTemplates.all.forEachIndexed { i, t ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                setPadding(dp(4), dp(9), dp(4), dp(9))
+                setOnClickListener {
+                    picker?.dismiss()
+                    pickTemplate(t)
+                }
+                pressable(scale = 1f, ink = com.skillhub.app.ui.Ink.neutral, radiusDp = 14f)
+            }
+            val iconBox = FrameLayout(this).apply {
+                background = roundBg(C.primarySoft, 12)
+                addView(
+                    com.skillhub.app.ui.IconView(this@PublishActivity, t.icon, 18, C.primaryInk),
+                    FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+                )
+            }
+            row.addView(iconBox, LinearLayout.LayoutParams(dp(36), dp(36)))
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(tv(t.name, 14.5f, C.text, bold = true))
+            col.addView(tv(t.desc, 11.5f, C.text3).apply {
+                layoutParams = lp(-2, -2).also { it.topMargin = dp(2) }
+            })
+            row.addView(col, LinearLayout.LayoutParams(0, -2, 1f).also { it.leftMargin = dp(12) })
+            // BACK 是左箭头，转 180° 当右 caret，不新增手绘图标
+            row.addView(
+                com.skillhub.app.ui.IconView(this, Ico.BACK, 16, C.text3).apply { rotation = 180f },
+                LinearLayout.LayoutParams(dp(16), dp(16))
+            )
+            list.addView(row, lp(-1, -2).also { if (i > 0) it.topMargin = dp(2) })
+        }
+        picker = Dlg.builder(this)
+            .setTitle("选择模板")
+            .setMessage("选一个骨架，插入后可自由修改")
+            .setView(list)
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun pickTemplate(t: SkillTemplate) {
+        confirmOverwrite("插入「${t.name}」模板") { applyTemplate(t) }
+    }
+
+    /** 复用导入的回显链路（setText/计数/parseFrontMatter/toast），光标改落正文起始 */
+    private fun applyTemplate(t: SkillTemplate) {
+        setImported(t.md, "已插入模板")
+        editor.setSelection(SkillTemplates.bodyStart(editor.text.toString()))
     }
 
     private fun preview() {

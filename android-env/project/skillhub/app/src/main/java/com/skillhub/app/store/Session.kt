@@ -2,6 +2,7 @@ package com.skillhub.app.store
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.skillhub.app.BuildConfig
 import com.skillhub.app.net.Me
 import com.skillhub.app.net.obj
 import com.skillhub.app.net.s
@@ -10,7 +11,7 @@ import org.json.JSONObject
 object Session {
 
     private const val FILE = "skillhub"
-    private const val DEFAULT_BASE = "http://127.0.0.1:8080"
+    private val DEFAULT_BASE = BuildConfig.DEFAULT_BASE_URL
 
     private lateinit var p: SharedPreferences
 
@@ -71,9 +72,16 @@ object Session {
     fun consumeFeedDirty(): Boolean { val d = feedDirty; feedDirty = false; return d }
 
     // ---- 服务端地址 ----
+    // 线上包只认构建时注入的地址，避免旧版本遗留在 SharedPreferences 里的覆盖值继续生效。
     var baseUrl: String
-        get() = p.getString("base", DEFAULT_BASE) ?: DEFAULT_BASE
-        set(v) = p.edit().putString("base", v.trim().trimEnd('/')).apply()
+        get() = if (BuildConfig.DEBUG) {
+            p.getString("base", DEFAULT_BASE) ?: DEFAULT_BASE
+        } else {
+            DEFAULT_BASE
+        }
+        set(v) {
+            if (BuildConfig.DEBUG) p.edit().putString("base", v.trim().trimEnd('/')).apply()
+        }
 
     // ---- 草稿 ----
     fun draft(skillId: String?): String? = p.getString("draft_" + (skillId ?: "new"), null)
@@ -96,4 +104,22 @@ object Session {
     }
 
     fun clearHistory() = p.edit().remove("history").apply()
+
+    // ---- 公告已读（按账号隔离，游客用 guest 桶） ----
+    private fun noticeKey(): String = "noticeSeen_" + (me?.id?.toString() ?: "guest")
+
+    fun lastSeenNoticeId(): Long = p.getLong(noticeKey(), 0L)
+
+    fun markNoticeSeen(id: Long) {
+        if (id <= lastSeenNoticeId()) return
+        p.edit().putLong(noticeKey(), id).apply()
+    }
+
+    // ---- 版本更新检查节流 ----
+    fun lastUpdateCheckAt(): Long = p.getLong("updateCheckedAt", 0L)
+    fun markUpdateChecked() = p.edit().putLong("updateCheckedAt", System.currentTimeMillis()).apply()
+
+    /** 用户点过「以后再说」的版本，静默检查不再重复打扰 */
+    fun skippedUpdateVersion(): Int = p.getInt("updateSkipped", 0)
+    fun skipUpdateVersion(v: Int) = p.edit().putInt("updateSkipped", v).apply()
 }

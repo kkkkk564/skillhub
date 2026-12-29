@@ -24,6 +24,9 @@ import java.util.Map;
 @Service
 public class AdminService {
 
+    /** 作者被不同技能举报成立达到该次数后，管理员可直接封禁。 */
+    public static final int BAN_THRESHOLD = 3;
+
     private final Skills skills;
     private final Reports reports;
     private final Users users;
@@ -178,6 +181,17 @@ public class AdminService {
         return PageDto.of(items, users.countAll(), paging.page(), paging.pageSize(), paging.offset());
     }
 
+    /** 用户资料弹窗：返回举报统计和 canBan，客户端不自行判断权限。 */
+    public Dtos.AdminUserDetail getUser(long userId, CurrentUser admin) {
+        Users.AdminRow row = users.findAdminRow(userId)
+                .orElseThrow(() -> ApiException.notFound("NOT_FOUND", "用户不存在"));
+        // 人员管理里管理员可以手工封禁任意正常普通用户；3 次举报门槛只约束举报详情页的快捷封禁。
+        boolean canBan = userId != admin.id()
+                && !"admin".equals(row.role())
+                && !"banned".equals(row.status());
+        return assembler.adminUserDetail(row, BAN_THRESHOLD, canBan);
+    }
+
     @Transactional
     public Dtos.AdminUser setUserStatus(long userId, CurrentUser admin, String action, String reason) {
         if (userId == admin.id()) {
@@ -190,9 +204,18 @@ public class AdminService {
             if ("admin".equals(target.role())) {
                 throw ApiException.forbidden("ADMIN_ONLY", "不能封禁管理员");
             }
+            if (reason == null || reason.isBlank()) {
+                throw ApiException.badRequest("REASON_REQUIRED", "封禁必须填写原因");
+            }
+            if ("banned".equals(target.status())) {
+                throw ApiException.conflict("ALREADY_BANNED", "该用户已被封禁");
+            }
             users.updateStatus(userId, "banned");
-            audits.log(admin.id(), "user.ban", "user", userId, reason == null ? null : reason.trim(), now);
+            audits.log(admin.id(), "user.ban", "user", userId, reason.trim(), now);
         } else {
+            if (!"banned".equals(target.status())) {
+                throw ApiException.conflict("NOT_BANNED", "该用户未被封禁");
+            }
             users.updateStatus(userId, "active");
             audits.log(admin.id(), "user.unban", "user", userId, reason == null ? null : reason.trim(), now);
         }

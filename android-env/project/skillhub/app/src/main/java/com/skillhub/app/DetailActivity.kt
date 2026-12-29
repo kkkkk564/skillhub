@@ -27,6 +27,7 @@ import com.skillhub.app.net.s
 import com.skillhub.app.store.Session
 import com.skillhub.app.ui.BaseActivity
 import com.skillhub.app.ui.C
+import com.skillhub.app.ui.ContactDialog
 import com.skillhub.app.ui.Ico
 import com.skillhub.app.ui.LoadingOverlay
 import com.skillhub.app.ui.avatar
@@ -57,6 +58,7 @@ class DetailActivity : BaseActivity() {
 
     private lateinit var content: LinearLayout
     private lateinit var starBtn: FrameLayout
+    private var mailBtn: FrameLayout? = null
     private lateinit var actionBar: LinearLayout
     private lateinit var reportCell: LinearLayout
     private lateinit var dlBtn: LinearLayout
@@ -204,8 +206,15 @@ class DetailActivity : BaseActivity() {
         val bar = hrow()
         bar.addView(roundBtn(Ico.BACK, 42, 19) { finish() })
         bar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        // 作者关闭「允许联系」、技能未上架、或看自己的技能时不显示邮件入口
+        if (d.authorContactable && s.status == "published" && !isOwner) {
+            mailBtn = roundBtn(Ico.MAIL, 42, 19) { openContact(d) }
+            bar.addView(mailBtn, lp(dp(42), dp(42)).also { it.leftMargin = dp(9) })
+        } else {
+            mailBtn = null
+        }
         starBtn = roundBtn(if (s.favorited) Ico.STAR_ON else Ico.STAR, 42, 19,
-            tint = if (s.favorited) C.primary else C.text) { toggleFav() }
+            tint = if (s.favorited) C.primaryInk else C.text) { toggleFav() }
         bar.addView(starBtn, lp(dp(42), dp(42)).also { it.leftMargin = dp(9) })
         val moreBtn = roundBtn(Ico.MORE, 42, 19) { }
         moreBtn.setOnClickListener { moreMenu(moreBtn) }
@@ -298,6 +307,25 @@ class DetailActivity : BaseActivity() {
     }
 
     // ------------------------------------------------------------ 操作
+
+    private fun openContact(d: SkillDetail) {
+        lifecycleScope.launch {
+            try {
+                val j = Api.get("/skills/$id/author-contact")
+                ContactDialog.show(
+                    this@DetailActivity,
+                    title = "联系作者",
+                    subtitle = "技术交流 · 请勿发送营销内容",
+                    name = j.s("nickname").ifEmpty { d.skill.author.nickname },
+                    colorHex = d.skill.author.avatarColor,
+                    source = "来自《${d.skill.name}》",
+                    email = j.s("email"),
+                )
+            } catch (e: Throwable) {
+                onApiError(e)
+            }
+        }
+    }
 
     private fun toggleFav() {
         val d = detail ?: return

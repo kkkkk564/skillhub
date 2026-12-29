@@ -37,8 +37,16 @@ public class UserService {
         return assembler.me(requireUser(me.id()));
     }
 
-    public Dtos.Me updateNickname(CurrentUser me, String nicknameRaw) {
-        String nickname = nicknameRaw == null ? "" : nicknameRaw.trim();
+    /** 允许联系开关；只作用于作者技能页的邮箱联系入口。 */
+    public Dtos.Me updateContactable(CurrentUser me, Boolean enabled) {
+        if (enabled == null) {
+            throw ApiException.badRequest("CONTACTABLE_REQUIRED", "缺少 enabled 参数");
+        }
+        users.updateContactable(me.id(), enabled);
+        return assembler.me(requireUser(me.id()));
+    }
+
+    public Dtos.Me updateNickname(CurrentUser me, String nicknameRaw) {        String nickname = nicknameRaw == null ? "" : nicknameRaw.trim();
         Users.Row user = requireUser(me.id());
         if (nickname.equals(user.nickname())) {
             return assembler.me(user);
@@ -48,7 +56,7 @@ public class UserService {
                 throw ApiException.conflict("NICKNAME_TAKEN", "昵称已被占用，换一个试试");
             }
         });
-        if (user.nicknameUpdatedAt() != null) {
+        if (!me.isAdmin() && user.nicknameUpdatedAt() != null) {
             String nextAllowed = Times.of(Times.parse(user.nicknameUpdatedAt())
                     .plusSeconds(props.nicknameCooldownDays() * 86_400L));
             if (nextAllowed.compareTo(Times.now()) > 0) {

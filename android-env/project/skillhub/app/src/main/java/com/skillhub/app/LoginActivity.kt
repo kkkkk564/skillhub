@@ -136,7 +136,7 @@ class LoginActivity : BaseActivity() {
                 val et = field("6 位数字", InputType.TYPE_CLASS_NUMBER)
                 codeEt = et
                 row.addView(et, LinearLayout.LayoutParams(0, dp(52), 1f))
-                val btn = tv("获取验证码", 13f, C.primary, bold = true).apply {
+                val btn = tv("获取验证码", 13f, C.primaryInk, bold = true).apply {
                     gravity = Gravity.CENTER
                     background = roundBg(C.primarySoft, 26)
                     isClickable = true
@@ -214,7 +214,7 @@ class LoginActivity : BaseActivity() {
     }
 
     private fun link(text: String, onTap: () -> Unit): TextView =
-        tv(text, 13f, C.primary, bold = true).apply {
+        tv(text, 13f, C.primaryInk, bold = true).apply {
             isClickable = true
             setOnClickListener { onTap() }
         }
@@ -237,8 +237,10 @@ class LoginActivity : BaseActivity() {
         lifecycleScope.launch {
             try {
                 val j = Api.post("/auth/code", JSONObject().put("email", email).put("scene", scene))
-                val debug = j.optString("debugCode", "")
-                if (debug.isNotEmpty()) {
+                // 生产环境 debugCode 为 JSON null；optString 会把它转成字符串 "null"，
+                // 导致验证码框被填入 "null" 并误提示“已填入调试验证码”。用 s() 统一把 null 当空串。
+                val debug = j.s("debugCode")
+                if (debug.isNotBlank()) {
                     codeEt?.setText(debug)
                     toast("已填入调试验证码")
                 } else {
@@ -263,7 +265,7 @@ class LoginActivity : BaseActivity() {
             override fun onFinish() {
                 codeBtn?.text = "获取验证码"
                 codeBtn?.isEnabled = true
-                codeBtn?.setTextColor(C.primary)
+                codeBtn?.setTextColor(C.primaryInk)
             }
         }.start()
     }

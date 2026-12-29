@@ -9,7 +9,8 @@ import android.view.View
 
 enum class Ico {
     SEARCH, SORT, MORE, BACK, STAR, STAR_ON, COPY, FLAG, DOWNLOAD, PLUS,
-    COMPASS, PERSON, GEAR, EYE, INFO, CHECK, CLOSE, TRASH, EDIT, REFRESH
+    COMPASS, PERSON, GEAR, EYE, INFO, CHECK, CLOSE, TRASH, EDIT, REFRESH, MAIL,
+    NOTICE, IMAGE, SUN, MOON
 }
 
 /** 24x24 网格上手绘的线性图标，风格与设计样张一致。 */
@@ -62,6 +63,60 @@ object Icons {
                 val b = RectF(10f, 10f, 20.5f, 20.5f)
                 canvas.drawRoundRect(a, 2.4f, 2.4f, p)
                 canvas.drawRoundRect(b, 2.4f, 2.4f, p)
+            }
+            Ico.NOTICE -> {
+                // 喇叭：左侧梯形号筒 + 支架 + 右侧两道声波
+                path.moveTo(3.6f, 10.4f)
+                path.lineTo(9.4f, 6.6f)
+                path.lineTo(9.4f, 17.4f)
+                path.lineTo(3.6f, 13.6f)
+                path.close()
+                canvas.drawPath(path, p)
+                path.reset()
+                path.moveTo(6.2f, 14.1f)
+                path.lineTo(6.2f, 18.6f)
+                path.lineTo(8.8f, 18.6f)
+                canvas.drawPath(path, p)
+                canvas.drawArc(RectF(9.2f, 8.2f, 15.4f, 15.8f), -52f, 104f, false, p)
+                canvas.drawArc(RectF(9.2f, 5.0f, 19.6f, 19.0f), -48f, 96f, false, p)
+            }
+            Ico.SUN -> {
+                canvas.drawCircle(12f, 12f, 4.4f, p)
+                for (k in 0 until 8) {
+                    val ang = Math.toRadians(k * 45.0)
+                    val c = Math.cos(ang).toFloat()
+                    val s = Math.sin(ang).toFloat()
+                    canvas.drawLine(12f + c * 7f, 12f + s * 7f, 12f + c * 9.6f, 12f + s * 9.6f, p)
+                }
+            }
+            Ico.MOON -> {
+                path.moveTo(13.2f, 3.7f)
+                path.cubicTo(8.2f, 4.3f, 4.4f, 8.3f, 4.4f, 13.1f)
+                path.cubicTo(4.4f, 18f, 8.4f, 20.6f, 12.6f, 20.6f)
+                path.cubicTo(16.2f, 20.6f, 19.2f, 18.4f, 20.3f, 15.2f)
+                path.cubicTo(15.6f, 16.4f, 10.8f, 13.6f, 10.8f, 8.6f)
+                path.cubicTo(10.8f, 6.6f, 11.7f, 4.9f, 13.2f, 3.7f)
+                path.close()
+                canvas.drawPath(path, p)
+            }
+            Ico.IMAGE -> {
+                // 图片：外框 + 山形 + 右上小太阳
+                val r = RectF(3.4f, 4.8f, 20.6f, 19.2f)
+                canvas.drawRoundRect(r, 2.6f, 2.6f, p)
+                canvas.drawCircle(15.9f, 9.2f, 1.6f, p)
+                path.moveTo(4.8f, 17.2f)
+                path.lineTo(9.6f, 12.2f)
+                path.lineTo(13.2f, 15.9f)
+                path.lineTo(16.2f, 13.0f)
+                path.lineTo(19.3f, 16.9f)
+                canvas.drawPath(path, p)
+            }            Ico.MAIL -> {
+                val r = RectF(3.4f, 5.2f, 20.6f, 18.8f)
+                canvas.drawRoundRect(r, 2.4f, 2.4f, p)
+                path.moveTo(4.6f, 7.2f)
+                path.lineTo(12f, 13.1f)
+                path.lineTo(19.4f, 7.2f)
+                canvas.drawPath(path, p)
             }
             Ico.FLAG -> {
                 canvas.drawLine(6f, 3.5f, 6f, 20.5f, p)

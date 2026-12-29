@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#F4F5F7">
+<title>SkillHub · 发布技能</title>
+<style>
+/* SkillHub 发布页 · 模板一键插入原型。色板与现网 ui/UI.kt 的 C 一致（浅/深双表）。 */
+:root{
+  --bg:#F4F5F7; --surface:#FFFFFF; --ink:#14161A; --dim:#6B7280; --dim2:#767E8B;
+  --line:#EDEFF2; --soft:#F1F2F5; --track:#E8EAEE; --hairline:#E2E5EB; --chip:#EBEDF1;
+  --key:#4F46E5; --key-soft:#EEF0FF; --key-ink:#4F46E5; --body:#373C44; --code-bg:#F1F2F5;
+  --warn-soft:#FDF3E1; --warn-ink:#B4740B; --danger-soft:#FDECEA; --danger-ink:#B42318;
+  --ok:#22C55E; --toast-bg:#14161A; --toast-ink:#FFFFFF; --empty:#C7CBD3;
+  --r:18px; --ease:cubic-bezier(.22,.75,.3,1);
+  --frame:#FFFFFF; --frame-2:#E4E7EE; --stage-1:#EEF2F8; --stage-2:#D9DFEA;
+  --halo-1:#4F46E5; --halo-2:#6C6CE5; --halo-a:.20;
+}
+#app[data-theme="dark"]{
+  --bg:#0F1216; --surface:#191D24; --ink:#F2F4F8; --dim:#A7AFBC; --dim2:#7E8794;
+  --line:#252B34; --soft:#222731; --track:#2A303B; --hairline:#313845; --chip:#262C36;
+  --key:#655CE8; --key-soft:#272C50; --key-ink:#ABA4F6; --body:#C6CCD6; --code-bg:#222731;
+  --warn-soft:#33270F; --warn-ink:#FFD076; --danger-soft:#341C1A; --danger-ink:#FFA79F;
+  --ok:#3FDB7A; --toast-bg:#F2F4F8; --toast-ink:#0F1216; --empty:#4A5261;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--stage-2);color:var(--ink);overflow:hidden;
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+.ic{width:24px;height:24px;fill:currentColor}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(130% 90% at 50% 8%,var(--stage-1),var(--stage-2) 72%)}
+.stage::before{content:"";position:absolute;inset:-18%;z-index:0;pointer-events:none;
+  opacity:var(--halo-a);filter:blur(90px);
+  background:radial-gradient(38% 30% at 22% 24%,var(--halo-1),transparent 70%),
+             radial-gradient(42% 34% at 78% 74%,var(--halo-2),transparent 70%)}
+#app{position:relative;z-index:1;width:100%;height:100%;overflow:hidden;background:var(--bg);
+  transition:background .35s var(--ease)}
+@media(min-width:760px){
+  #app{width:390px;height:min(844px,88vh);border-radius:44px;
+    box-shadow:0 0 0 11px var(--frame),0 0 0 13px var(--frame-2),0 44px 100px rgba(20,30,60,.30)}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:112px;height:26px;
+    border-radius:15px;background:var(--frame);z-index:60}
+}
+@media(max-width:759px){.notch{display:none}.stage::before{display:none}}
+
+.statusbar{position:absolute;top:0;left:0;right:0;z-index:55;height:44px;padding:0 22px;
+  display:flex;align-items:center;justify-content:space-between;pointer-events:none;
+  font-size:13px;font-weight:600;color:var(--ink)}
+.sb-r{display:flex;align-items:center;gap:5px}
+.sb-r i{display:block;background:currentColor;border-radius:1px}
+.sb-r .sig{width:15px;height:10px;clip-path:polygon(0 72%,18% 72%,18% 100%,0 100%,0 72%,27% 46%,45% 46%,45% 100%,27% 100%,27% 46%,54% 22%,72% 22%,72% 100%,54% 100%,54% 22%,82% 0,100% 0,100% 100%,82% 100%)}
+.sb-r .wifi{width:14px;height:10px;clip-path:polygon(50% 100%,32% 74%,68% 74%,50% 100%,50% 66%,20% 40%,28% 30%,72% 30%,80% 40%,50% 66%,50% 24%,8% 12%,14% 2%,86% 2%,92% 12%)}
+.sb-r .bat{width:22px;height:11px;border-radius:3px;background:none;position:relative;box-shadow:inset 0 0 0 1px currentColor}
+.sb-r .bat::before{content:"";position:absolute;inset:2px;width:64%;background:currentColor;border-radius:1px}
+
+.topbar{position:absolute;top:0;left:0;right:0;z-index:50;padding:52px 20px 10px;
+  display:flex;align-items:center;gap:12px;background:var(--bg)}
+.rbtn{width:40px;height:40px;border-radius:20px;background:var(--soft);color:var(--dim);
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .12s var(--ease)}
+.rbtn:active{transform:scale(.94)}
+.rbtn .ic{width:18px;height:18px}
+.spacer{flex:1}
+
+#flow{position:absolute;top:102px;left:0;right:0;bottom:96px;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 20px}
+#flow::-webkit-scrollbar{display:none}
+.ptitle{font-size:26px;font-weight:800;color:var(--ink);letter-spacing:-.5px;margin-top:6px}
+.psub{font-size:13px;color:var(--dim2);margin-top:6px}
+
+.banner{display:flex;gap:8px;align-items:flex-start;background:var(--warn-soft);border-radius:14px;
+  padding:11px 14px;margin-top:14px}
+.banner .ic{width:18px;height:18px;color:var(--warn-ink);flex:0 0 auto;margin-top:1px}
+.banner p{font-size:12px;line-height:1.55;color:var(--warn-ink)}
+
+.edcard{background:var(--surface);border-radius:var(--r);margin-top:14px;overflow:hidden;
+  display:flex;flex-direction:column;min-height:340px}
+.edhead{display:flex;align-items:center;gap:10px;padding:15px 16px 13px}
+.edhead .h{font-size:14px;font-weight:700;color:var(--ink)}
+.chip{height:30px;padding:0 13px;border-radius:15px;background:var(--soft);color:var(--dim);
+  font-size:12.5px;display:flex;align-items:center;transition:transform .12s var(--ease)}
+.chip:active{transform:scale(.94)}
+.chip.tpl{background:var(--key-soft);color:var(--key-ink);font-weight:600}
+.counter{font-size:12px;color:var(--dim2);margin-left:auto}
+.edline{height:1px;background:var(--line)}
+.editor{flex:1;padding:14px 16px;font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  font-size:12.5px;line-height:1.7;color:var(--body);white-space:pre-wrap;word-break:break-word;
+  overflow-y:auto;scrollbar-width:none;min-height:280px}
+.editor::-webkit-scrollbar{display:none}
+.editor.hint{color:var(--dim2)}
+
+.bottombar{position:absolute;left:20px;right:20px;bottom:18px;z-index:40;height:66px;
+  display:flex;align-items:center;background:var(--surface);border:1px solid var(--hairline);
+  border-radius:33px;padding:8px 8px 8px 18px}
+.draft{font-size:12px;color:var(--dim2);flex:1}
+.submit{width:150px;height:50px;border-radius:23px;background:var(--key);color:#fff;
+  font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:transform .12s var(--ease)}
+.submit:active{transform:scale(.96)}
+.submit .ic{width:17px;height:17px}
+
+/* 顶部下滑 Toast —— 与现网 motionToast 同款 */
+.toast{position:absolute;left:50%;top:52px;z-index:70;transform:translate(-50%,-12px);opacity:0;
+  pointer-events:none;display:flex;align-items:center;gap:8px;max-width:84%;
+  padding:10px 16px;border-radius:12px;background:var(--toast-bg);color:var(--toast-ink);
+  font-size:13px;line-height:1.4;transition:opacity .24s var(--ease),transform .24s var(--ease)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast .dot{width:6px;height:6px;border-radius:3px;background:var(--ok);flex:0 0 auto}
+
+/* 居中弹窗 —— 与现网 Dlg 同款（白卡 22dp 圆角） */
+.scrim{position:absolute;inset:0;z-index:88;background:rgba(15,18,22,.44);opacity:0;
+  pointer-events:none;transition:opacity .26s var(--ease)}
+#app[data-theme="dark"] .scrim{background:rgba(0,0,0,.55)}
+.scrim.on{opacity:1;pointer-events:auto}
+.modal{position:absolute;left:24px;right:24px;top:50%;z-index:90;background:var(--surface);
+  border-radius:22px;padding:20px;max-height:80%;overflow-y:auto;scrollbar-width:none;
+  transform:translateY(-50%) scale(.96);opacity:0;pointer-events:none;
+  transition:transform .28s var(--ease),opacity .28s var(--ease)}
+.modal::-webkit-scrollbar{display:none}
+.modal.on{transform:translateY(-50%) scale(1);opacity:1;pointer-events:auto}
+.mtitle{display:flex;align-items:center;font-size:18px;font-weight:800;color:var(--ink)}
+.mtitle .x{margin-left:auto;width:28px;height:28px;border-radius:14px;background:var(--soft);
+  color:var(--dim);display:flex;align-items:center;justify-content:center}
+.mtitle .x .ic{width:15px;height:15px}
+.msub{font-size:12px;color:var(--dim2);margin-top:6px}
+.mmsg{font-size:13px;line-height:1.7;color:var(--dim);margin-top:12px;white-space:pre-wrap}
+.tlist{margin-top:14px}
+.trow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);
+  width:100%;text-align:left;transition:transform .12s var(--ease)}
+.trow:last-child{border-bottom:0}
+.trow:active{transform:scale(.985)}
+.tico{width:36px;height:36px;border-radius:12px;background:var(--soft);color:var(--dim);
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.tico .ic{width:19px;height:19px}
+.ttxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.tname{font-size:14.5px;font-weight:700;color:var(--ink)}
+.tdesc{font-size:11.5px;color:var(--dim2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .caret{width:16px;height:16px;color:var(--dim2);flex:0 0 auto}
+.mbtns{display:flex;gap:10px;margin-top:18px}
+.mbtn{flex:1;height:46px;border-radius:23px;font-size:14.5px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;transition:transform .12s var(--ease)}
+.mbtn:active{transform:scale(.96)}
+.mbtn.ghost{background:var(--soft);color:var(--dim)}
+.mbtn.primary{background:var(--key);color:#fff;font-weight:700}
+.mcancel{width:100%;text-align:center;font-size:14px;color:var(--dim);padding:14px 0 2px}
+
+/* 演示用主题开关（在手机取景框之外，不属于产品 UI） */
+.themefab{position:fixed;right:22px;bottom:22px;z-index:200;height:40px;padding:0 18px;
+  border-radius:20px;background:#14161A;color:#fff;font-size:13px;font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,.28)}
+@media(max-width:759px){.themefab{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage"><div id="app" data-theme="light">
+  <div class="notch"></div>
+  <div class="statusbar"><span>23:10</span>
+    <span class="sb-r"><i class="sig"></i><i class="wifi"></i><i class="bat"></i></span></div>
+
+  <div class="topbar">
+    <button class="rbtn" aria-label="返回"><svg class="ic" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg></button>
+    <div class="spacer"></div>
+    <button class="rbtn" id="previewBtn" aria-label="预览"><svg class="ic" viewBox="0 0 256 256"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></svg></button>
+  </div>
+
+  <div id="flow">
+    <div class="ptitle">发布技能</div>
+    <div class="psub">直接粘贴 md 全文，元信息写在顶部头部里</div>
+    <div class="banner">
+      <svg class="ic" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"/></svg>
+      <p>头部缺少 name / description 会发布失败<br>版本号不写默认 1.0.0</p>
+    </div>
+    <div class="edcard">
+      <div class="edhead">
+        <span class="h">Markdown 正文</span>
+        <button class="chip tpl" id="tplChip">模板</button>
+        <button class="chip" id="importChip">导入</button>
+        <span class="counter" id="counter">0 字</span>
+      </div>
+      <div class="edline"></div>
+      <div class="editor hint" id="editor"></div>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <span class="draft" id="draft">草稿自动保存</span>
+    <button class="submit" id="submitBtn"><svg class="ic" viewBox="0 0 256 256"><path d="M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z"/></svg>发布</button>
+  </div>
+
+  <div class="toast" id="toast"><span class="dot"></span><span id="toastMsg"></span></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="modal" id="modal"></div>
+</div></div>
+<button class="themefab" id="themeFab">深色</button>
+
+<script>
+const SVG={
+  squares:'<svg class="ic" viewBox="0 0 256 256"><path d="M104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48Z"/></svg>',
+  users:'<svg class="ic" viewBox="0 0 256 256"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></svg>',
+  sparkle:'<svg class="ic" viewBox="0 0 256 256"><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/></svg>',
+  card:'<svg class="ic" viewBox="0 0 256 256"><path d="M200,112a8,8,0,0,1-8,8H152a8,8,0,0,1,0-16h40A8,8,0,0,1,200,112Zm-8,24H152a8,8,0,0,0,0,16h40a8,8,0,0,0,0-16Zm40-80V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Zm-80.26-34a8,8,0,1,1-15.5,4c-2.63-10.26-13.06-18-24.25-18s-21.61,7.74-24.25,18a8,8,0,1,1-15.5-4,39.84,39.84,0,0,1,17.19-23.34,32,32,0,1,1,45.12,0A39.76,39.76,0,0,1,135.75,166ZM96,136a16,16,0,1,0-16-16A16,16,0,0,0,96,136Z"/></svg>',
+  db:'<svg class="ic" viewBox="0 0 256 256"><path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/></svg>',
+  mail:'<svg class="ic" viewBox="0 0 256 256"><path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM203.43,64,128,133.15,52.57,64ZM216,192H40V74.19l82.59,75.71a8,8,0,0,0,10.82,0L216,74.19V192Z"/></svg>',
+  caret:'<svg class="ic caret" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>',
+  x:'<svg class="ic" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>'
+};
+const SCAFFOLD=`---
+name: 我的技能
+description: 一句话说清它解决什么问题
+version: 1.0.0
+---
+
+## 什么时候用
+
+## 怎么做
+1. `;
+const TEMPLATES=[
+ {icon:SVG.squares,name:'通用技能',desc:'空白骨架：何时使用 / 怎么做 / 示例',md:`---
+name: 我的技能
+description: 一句话说清它解决什么问题
+version: 1.0.0
+---
+
+## 什么时候用
+
+## 怎么做
+1.
+2.
+3.
+
+## 示例
+
+## 注意事项
+`},
+ {icon:SVG.users,name:'会议纪要',desc:'把录音转写整理成结构化纪要',md:`---
+name: 会议纪要
+description: 把录音转写整理成结构化会议纪要
+version: 1.0.0
+---
+
+## 什么时候用
+拿到一段会议录音转写，需要快速产出可分发的纪要。
+
+## 怎么做
+1. 提取会议主题、时间、参会人。
+2. 按议题归纳讨论要点与结论。
+3. 单列「待办事项」，标注负责人与截止时间。
+4. 输出 Markdown，标题层级不超过三级。
+
+## 输出格式
+# 会议纪要：{主题}
+- 时间 / 参会人
+## 议题与结论
+## 待办事项（负责人 · 截止）
+
+## 注意事项
+- 不臆造未发言内容；存疑处标注「待确认」。
+`},
+ {icon:SVG.sparkle,name:'小红书爆款标题',desc:'生成高点击率标题与正文骨架',md:`---
+name: 小红书爆款标题
+description: 生成高点击率的小红书标题与正文骨架
+version: 1.0.0
+---
+
+## 什么时候用
+给定一个主题，产出适合小红书的标题与正文。
+
+## 怎么做
+1. 给 5 个标题：数字法 / 反差法 / 痛点法 / 身份代入 / 悬念。
+2. 每个标题 ≤ 20 字，带 1–2 个 emoji。
+3. 正文按「钩子 → 干货分点 → 行动号召」三段。
+4. 结尾给 3–5 个话题标签。
+
+## 注意事项
+- 不夸大功效，不写绝对化用语。
+`},
+ {icon:SVG.card,name:'简历优化',desc:'按目标岗位改写经历，量化成果',md:`---
+name: 简历优化
+description: 按目标岗位改写经历，量化成果
+version: 1.0.0
+---
+
+## 什么时候用
+有一份原始简历和目标岗位 JD，需要针对性优化。
+
+## 怎么做
+1. 解析 JD 关键词，对齐简历技能与经历。
+2. 每条经历用 STAR 法则：情境 / 任务 / 行动 / 结果。
+3. 结果尽量量化（提升 X%、节省 Y 小时）。
+4. 删除与岗位无关的内容，控制在一页。
+
+## 注意事项
+- 不虚构经历；量化数据需可追溯。
+`},
+ {icon:SVG.db,name:'SQL 优化',desc:'诊断慢查询，给出索引与改写建议',md:`---
+name: SQL 优化
+description: 诊断慢查询，给出索引与改写建议
+version: 1.0.0
+---
+
+## 什么时候用
+拿到一条慢 SQL 与表结构，需要定位瓶颈并优化。
+
+## 怎么做
+1. 读 EXPLAIN，关注 type、rows、Extra。
+2. 检查是否全表扫描、文件排序、临时表。
+3. 给出索引建议（联合索引顺序、覆盖索引）。
+4. 提供改写后的 SQL 与预期收益。
+
+## 注意事项
+- 索引建议要评估写入成本；大表加索引提示锁表风险。
+`},
+ {icon:SVG.mail,name:'商务英文邮件',desc:'得体专业的英文邮件骨架',md:`---
+name: 商务英文邮件
+description: 得体专业的英文商务邮件骨架
+version: 1.0.0
+---
+
+## 什么时候用
+需要写一封专业、礼貌的英文商务邮件。
+
+## 怎么做
+1. Subject：简明扼要，含关键动作。
+2. Greeting：Dear {Name} / Hi {Name}。
+3. Opening：一句说明来意。
+4. Body：分点陈述请求或信息。
+5. Closing：明确下一步与期限。
+6. Sign-off：Best regards, {Name}。
+
+## 注意事项
+- 语气正式但不僵硬；避免缩写与俚语。
+`}
+];
+
+const app=document.getElementById('app'),editor=document.getElementById('editor'),
+ counter=document.getElementById('counter'),draft=document.getElementById('draft'),
+ scrim=document.getElementById('scrim'),modal=document.getElementById('modal'),
+ toastEl=document.getElementById('toast'),toastMsg=document.getElementById('toastMsg');
+let toastT,editorText='';
+
+function setTheme(dark){app.dataset.theme=dark?'dark':'light';
+  document.getElementById('themeFab').textContent=dark?'浅色':'深色';}
+function renderEditor(){
+  if(editorText){editor.textContent=editorText;editor.classList.remove('hint');}
+  else{editor.textContent=SCAFFOLD;editor.classList.add('hint');}
+  counter.textContent=(editorText?editorText.length:0)+' 字';
+}
+function toast(msg,hold){toastMsg.textContent=msg;toastEl.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),hold||1800);}
+function closeModal(){scrim.classList.remove('on');modal.classList.remove('on');}
+function openModal(html){modal.innerHTML=html;scrim.classList.add('on');modal.classList.add('on');}
+
+function openPicker(){
+  const rows=TEMPLATES.map((t,i)=>`<button class="trow" data-t="${i}">
+    <span class="tico">${t.icon}</span>
+    <span class="ttxt"><span class="tname">${t.name}</span><span class="tdesc">${t.desc}</span></span>
+    ${SVG.caret}</button>`).join('');
+  openModal(`<div class="mtitle">选择模板<button class="x" data-close>${SVG.x}</button></div>
+    <div class="msub">选一个骨架，插入后可自由修改</div>
+    <div class="tlist">${rows}</div>
+    <button class="mcancel" data-close>取消</button>`);
+  modal.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>pickTemplate(+b.dataset.t));
+  modal.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
+}
+function pickTemplate(i){
+  const t=TEMPLATES[i];
+  if(editorText){openConfirm(t);return;}
+  applyTemplate(t);
+}
+function openConfirm(t){
+  openModal(`<div class="mtitle">替换当前内容？</div>
+    <div class="mmsg">编辑器里已有内容，插入「${t.name}」模板会覆盖掉。</div>
+    <div class="mbtns"><button class="mbtn ghost" data-close>取消</button>
+    <button class="mbtn primary" data-ok>替换</button></div>`);
+  modal.querySelector('[data-close]').onclick=closeModal;
+  modal.querySelector('[data-ok]').onclick=()=>applyTemplate(t);
+}
+function applyTemplate(t){
+  editorText=t.md;renderEditor();closeModal();
+  draft.textContent='草稿自动保存';
+  toast('已插入模板：'+t.name+' v1.0.0',6000);
+}
+function openPreview(){
+  const md=editorText||'';
+  const fm={};const lines=md.split('\n');
+  if(lines[0]==='---'){for(let i=1;i<lines.length;i++){if(lines[i]==='---')break;
+    const k=lines[i].indexOf(':');if(k>0)fm[lines[i].slice(0,k).trim()]=lines[i].slice(k+1).trim();}}
+  const body=md.includes('\n---\n')?md.split('\n---\n').slice(1).join('\n---\n'):'';
+  const msg=`名称：${fm.name||'⚠ 缺失'}\n\n描述：${fm.description||'⚠ 缺失'}\n\n版本：${fm.version||'1.0.0'}\n\n正文 ${body.length} 字`;
+  openModal(`<div class="mtitle">发布预览</div><div class="mmsg">${msg}</div>
+    <div class="mbtns"><button class="mbtn primary" data-close>继续编辑</button></div>`);
+  modal.querySelector('[data-close]').onclick=closeModal;
+}
+
+document.getElementById('tplChip').onclick=openPicker;
+document.getElementById('importChip').onclick=()=>toast('选择 .md 文件导入（演示）');
+document.getElementById('previewBtn').onclick=openPreview;
+document.getElementById('submitBtn').onclick=()=>{
+  if(!editorText){toast('正文不能为空');return;}toast('已提交，等待审核');};
+scrim.onclick=closeModal;
+document.getElementById('themeFab').onclick=()=>setTheme(app.dataset.theme!=='dark');
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeModal();
+  if(e.key==='d'||e.key==='D')setTheme(app.dataset.theme!=='dark');
+});
+renderEditor();
+
+window.__UI_CAPTURE__={
+  reset:async()=>{setTheme(false);closeModal();editorText='';renderEditor();
+    draft.textContent='草稿自动保存';toastEl.classList.remove('on');},
+  states:[
+    {id:'home',label:'发布页 · 浅色',go:async()=>{setTheme(false);closeModal();editorText='';renderEditor();}},
+    {id:'picker',label:'模板选择弹层',go:async()=>{setTheme(false);editorText='';renderEditor();openPicker();}},
+    {id:'inserted',label:'插入模板后',go:async()=>{setTheme(false);closeModal();
+      editorText=TEMPLATES[1].md;renderEditor();toast('已插入模板：会议纪要 v1.0.0',8000);}},
+    {id:'confirm',label:'覆盖确认',go:async()=>{setTheme(false);editorText=TEMPLATES[1].md;renderEditor();openConfirm(TEMPLATES[2]);}},
+    {id:'dark',label:'深色 · 模板弹层',go:async()=>{setTheme(true);editorText='';renderEditor();openPicker();}},
+    {id:'preview',label:'发布预览',go:async()=>{setTheme(false);editorText=TEMPLATES[1].md;renderEditor();openPreview();}}
+  ]};
+</script>
+</body>
+</html>

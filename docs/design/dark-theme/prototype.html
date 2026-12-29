@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<!-- design-intent: single-family, flat-depth
+     理由：本稿是已上线 SkillHub v1.0.7 的深色主题扩展。浅色侧全部 token 锁定为
+     现网 values（ui/UI.kt 的 C 对象）；字体沿用系统无衬线 + 800/600/400 字重断崖；
+     现网全局禁用 elevation、以 1dp 发丝描边分层，故为 flat-depth。
+     深色侧由同一靛蓝色相 + 冷灰轴推导，不引入新色相。图标：Phosphor regular（MIT）。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0F1216">
+<title>SkillHub</title>
+<style>
+:root{
+  --ease:cubic-bezier(.22,.75,.3,1);
+  /* 台面与机身： chassis 不随主题切换（换色不换规则） */
+  --frame:#14161C; --frame-2:#2A2E38;
+  --stage-1:#131A2C; --stage-2:#07080E;
+  --halo-1:#4F46E5; --halo-2:#2D9CDB; --halo-a:.26;
+}
+/* ══ 浅色：锁定现网 v1.0.7 token（C 对象原值） ══ */
+#app{
+  --bg:#F4F5F7; --card:#FFFFFF; --text:#14161A; --text2:#6B7280; --text3:#767E8B;
+  --line:#EDEFF2; --soft:#F1F2F5; --track:#E8EAEE; --hairline:#E2E5EB; --chip:#EBEDF1;
+  --primary:#4F46E5; --primary-press:#4338CA; --primary-ink:#4F46E5; --primary-soft:#EEF0FF;
+  --danger:#EF4444; --danger-soft:#FDECEA; --danger-ink:#B42318;
+  --warn:#F59E0B; --warn-soft:#FDF3E1; --warn-ink:#B4740B;
+  --ok:#22C55E; --ok-soft:#E8F8EE; --ok-ink:#16794A;
+  --gray-soft:#EFF1F4; --gray-ink:#4B5563;
+  --body:#373C44; --code-bg:#F1F2F5;
+  --toast-ink:#FFFFFF;
+  --scrim:rgba(20,22,26,.32); --knob:#FFFFFF;
+}
+/* ══ 深色：同色相推导 —— 冷炭底（蓝相 L≈7%）+ 靛蓝提亮一档 ══ */
+#app[data-theme="dark"]{
+  --bg:#0F1216; --card:#191D24; --text:#F2F4F8; --text2:#A7AFBC; --text3:#7E8794;
+  --line:#252B34; --soft:#222731; --track:#2A303B; --hairline:#313845; --chip:#262C36;
+  --primary:#655CE8; --primary-press:#7A72EE; --primary-ink:#ABA4F6; --primary-soft:#272C50;
+  --danger:#FF6B61; --danger-soft:#341C1A; --danger-ink:#FFA79F;
+  --warn:#FFB224; --warn-soft:#33270F; --warn-ink:#FFD076;
+  --ok:#3FDB7A; --ok-soft:#122B1D; --ok-ink:#8CEEB2;
+  --gray-soft:#262B33; --gray-ink:#A8B0BD;
+  --body:#C6CCD6; --code-bg:#222731;
+  --toast-ink:#0F1216;
+  --scrim:rgba(0,0,0,.55); --knob:#3A4150;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--stage-2);overflow:hidden;
+  font-family:-apple-system,"PingFang SC","MiSans","HarmonyOS Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+.num{font-variant-numeric:tabular-nums}
+
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background:radial-gradient(130% 90% at 50% 8%,var(--stage-1),var(--stage-2) 72%)}
+.stage::before{content:"";position:absolute;inset:-18%;z-index:0;pointer-events:none;
+  opacity:var(--halo-a);filter:blur(90px);
+  background:radial-gradient(38% 30% at 22% 24%,var(--halo-1),transparent 70%),
+             radial-gradient(42% 34% at 78% 74%,var(--halo-2),transparent 70%)}
+#app{position:relative;z-index:1;width:100%;height:100%;overflow:hidden;
+  background:var(--bg);color:var(--text);font-size:14.5px;line-height:1.55}
+@media(min-width:760px){
+  #app{width:390px;height:min(844px,86vh);border-radius:44px;
+    box-shadow:0 0 0 11px var(--frame),0 0 0 13px var(--frame-2),0 44px 100px rgba(0,0,0,.5)}
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);
+    width:112px;height:26px;border-radius:15px;background:var(--frame);z-index:60}
+}
+@media(max-width:759px){.notch{display:none}.stage::before{display:none}}
+
+/* 主题交叉淡入 —— signature motion：只换颜色，几何不动 */
+#app,#app .card,#app .rbtn,#app .seg,#app .seg-thumb,#app .navpill,#app .fab,
+#app .screen,#app .row,#app .badge,#app .switch,#app .knob,#app .abar,#app .tip,
+#app .modal,#app .dd,#app .sq,#app .ava,#app .logout,#app .codeblk,#app .quote{
+  transition:background-color .35s var(--ease),color .35s var(--ease),border-color .35s var(--ease)}
+
+.statusbar{position:absolute;top:0;left:0;right:0;z-index:55;height:44px;padding:0 24px;
+  display:flex;align-items:center;justify-content:space-between;pointer-events:none;
+  font-size:13px;font-weight:600;color:var(--text)}
+.sb-r{display:flex;align-items:center;gap:5px}
+.sb-r i{display:block;background:currentColor;border-radius:1px}
+.sb-r .sig{width:15px;height:10px;
+  clip-path:polygon(0 72%,18% 72%,18% 100%,0 100%,0 72%,27% 46%,45% 46%,45% 100%,27% 100%,
+    27% 46%,54% 22%,72% 22%,72% 100%,54% 100%,54% 22%,82% 0,100% 0,100% 100%,82% 100%)}
+.sb-r .wifi{width:14px;height:10px;
+  clip-path:polygon(50% 100%,32% 74%,68% 74%,50% 100%,50% 66%,20% 40%,28% 30%,72% 30%,80% 40%,
+    50% 66%,50% 24%,8% 12%,14% 2%,86% 2%,92% 12%)}
+.sb-r .bat{width:22px;height:11px;border-radius:3px;position:relative;
+  box-shadow:inset 0 0 0 1px currentColor}
+.sb-r .bat::before{content:"";position:absolute;inset:2px;width:64%;background:currentColor;border-radius:1px}
+
+/* ── 屏幕：主界面 / 设置 / 详情，水平滑入（现网 240ms 页面进出） ── */
+.screen{position:absolute;inset:0;background:var(--bg)}
+#settings,#detail{z-index:30;transform:translateX(102%);visibility:hidden;
+  transition:transform .26s var(--ease),visibility 0s linear .26s,background-color .35s var(--ease)}
+#detail{z-index:40}
+#settings.on,#detail.on{transform:none;visibility:visible;
+  transition:transform .26s var(--ease),visibility 0s,background-color .35s var(--ease)}
+.flow{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding:56px 20px 40px}
+.flow::-webkit-scrollbar{display:none}
+#main .flow{height:calc(100% - 96px);padding-bottom:24px}
+
+/* ── 通用组件（规格来自现网 DESIGN.md） ── */
+.pagehead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.pagetitle{font-size:30px;font-weight:800;letter-spacing:.01em;line-height:1.2}
+.rbtn{width:42px;height:42px;border-radius:50%;background:var(--soft);color:var(--text2);
+  display:grid;place-items:center;flex:none}
+.rbtn:active{transform:scale(.94)}
+.rbtn.sm{width:34px;height:34px}
+.card{background:var(--card);border-radius:18px;overflow:hidden}
+.grp{font-size:11.5px;font-weight:700;color:var(--text2);margin:20px 0 8px 4px;letter-spacing:.04em}
+.row{display:flex;align-items:center;gap:6px;padding:0 16px;min-height:54px;cursor:pointer}
+.row:active{background:var(--soft)}
+.row .lb{font-size:14.5px;font-weight:700}
+.row .val{margin-left:auto;font-size:13px;color:var(--text3)}
+.row .car{color:var(--text3);flex:none}
+.divider{height:1px;background:var(--line);margin:0 16px}
+.ava{border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.badge{display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:9px;
+  font-size:10.5px;font-weight:600;flex:none}
+.b-ok{background:var(--ok-soft);color:var(--ok-ink)}
+.b-warn{background:var(--warn-soft);color:var(--warn-ink)}
+.b-danger{background:var(--danger-soft);color:var(--danger-ink)}
+.b-gray{background:var(--gray-soft);color:var(--gray-ink)}
+
+/* ── 设置页 ── */
+.backrow{display:flex;margin-bottom:14px}
+.profile{display:flex;align-items:center;gap:12px;padding:16px}
+.profile .col{flex:1;min-width:0}
+.profile .nm{font-size:16px;font-weight:700}
+.profile .em{font-size:12px;color:var(--text3);margin-top:3px}
+.profile .hint{font-size:11.5px;color:var(--text3);margin-top:3px}
+.ap-head{padding:16px 16px 12px}
+.ap-title{font-size:14.5px;font-weight:700}
+.ap-sub{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.5}
+/* 分段控件：现网 Segmented —— 槽 track + 滑块 r9，高 40 */
+.seg{position:relative;display:flex;height:40px;margin:0 16px 16px;padding:3px;
+  background:var(--track);border-radius:10px}
+.seg-thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);
+  background:var(--knob);border-radius:8px;
+  transition:transform .28s var(--ease),background-color .35s var(--ease)}
+#app[data-theme="dark"] .seg-thumb{transform:translateX(100%)}
+.seg button{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;
+  gap:6px;font-size:13px;color:var(--text2);border-radius:8px}
+.seg button.on{color:var(--text);font-weight:700}
+.seg button svg{width:14px;height:14px}
+.seg button:active{opacity:.7}
+/* 开关（允许联系） */
+.prow{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+.prow:active{background:var(--soft)}
+.prow .col{flex:1;min-width:0}
+.prow .t{font-size:14.5px;font-weight:700}
+.prow .s{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.5}
+.switch{width:46px;height:26px;border-radius:13px;background:var(--primary);position:relative;flex:none;
+  transition:background-color .25s var(--ease)}
+.switch.off{background:var(--track)}
+.switch .knob{position:absolute;top:3px;left:23px;width:20px;height:20px;border-radius:10px;
+  background:#fff;transition:left .22s var(--ease)}
+.switch.off .knob{left:3px}
+.logout{display:flex;align-items:center;justify-content:center;height:50px;margin-top:20px;
+  border-radius:14px;background:var(--danger-soft);color:var(--danger);
+  font-size:15px;font-weight:700;cursor:pointer}
+.logout:active{transform:scale(.97)}
+.verline{text-align:center;font-size:11.5px;color:var(--text2);margin-top:18px}
+
+/* ── 发现 / 我的 ── */
+.panel[hidden]{display:none}
+.skill{background:var(--card);border-radius:18px;padding:16px;margin-bottom:11px;cursor:pointer}
+.skill:active{transform:scale(.985)}
+.sk-top{display:flex;align-items:center;gap:8px}
+.sq{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
+  color:#fff;font-size:14px;font-weight:700;flex:none}
+.sk-name{font-size:16px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk-name .ver{font-size:10.5px;color:var(--text3);font-weight:400;margin-left:5px}
+.sk-top .when{margin-left:auto;font-size:12px;color:var(--text3);flex:none}
+.sk-div{height:1px;background:var(--line);margin:11px 0}
+.sk-desc{font-size:14.5px;line-height:22px;color:var(--body);
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sk-foot{margin-top:9px;text-align:right;font-size:11.5px;color:var(--text3)}
+.loadmore{display:block;width:100%;height:44px;margin-top:2px;border-radius:12px;
+  font-size:13px;color:var(--text2);font-weight:600}
+.loadmore:active{background:var(--soft)}
+.loadmore[hidden]{display:none}
+/* 我的 */
+.mine-profile{display:flex;align-items:center;gap:14px;padding:18px 16px}
+.mine-profile .col{flex:1;min-width:0}
+.mine-profile .nm{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px}
+.mine-profile .em{font-size:12px;color:var(--text3);margin-top:4px}
+.mine-seg{margin:14px 0 12px}
+.mrow{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:11px;cursor:pointer}
+.mrow:active{transform:scale(.985)}
+.mrow .top{display:flex;align-items:center;gap:8px}
+.mrow .sub{font-size:11.5px;color:var(--text3);margin-top:8px;text-align:right}
+/* 悬浮胶囊底栏 180×58 + FAB 58 */
+.navpill{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;
+  width:180px;height:58px;border-radius:29px;background:var(--card);
+  border:1px solid var(--hairline);display:flex}
+.navpill button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;font-size:11px;font-weight:500;color:var(--text3)}
+.navpill button svg{width:23px;height:23px}
+.navpill button.on{color:var(--primary-ink);font-weight:700}
+.fab{position:absolute;right:20px;bottom:20px;z-index:20;width:58px;height:58px;border-radius:29px;
+  background:var(--primary);color:#fff;display:grid;place-items:center}
+.fab svg{width:25px;height:25px}
+.fab:active{transform:scale(.94)}
+
+/* ── 详情 ── */
+.d-top{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.d-top .sp{flex:1}
+.d-title{font-size:26px;font-weight:700;line-height:1.3}
+.d-author{display:flex;align-items:center;gap:7px;margin:10px 0 14px;font-size:12px;color:var(--text2)}
+.d-author .dot{width:12px;height:12px;border-radius:6px;flex:none}
+.d-author .uses{margin-left:auto;color:var(--text3)}
+.contact-link{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 14px;
+  font-size:12px;color:var(--primary-ink);cursor:pointer;font-weight:600}
+.contact-link svg{width:13px;height:13px}
+.md{padding:18px 16px;font-size:14.5px;line-height:22px;color:var(--body)}
+.md h1{font-size:17px;font-weight:700;color:var(--text);margin:8px 0 6px}
+.md h2{font-size:15.5px;font-weight:700;color:var(--text);margin:14px 0 6px}
+.md p{margin:6px 0}
+.md ul,.md ol{margin:6px 0 6px 4px;list-style:none}
+.md li{padding-left:16px;position:relative;margin:4px 0}
+.md ul li::before{content:"•";position:absolute;left:2px;color:var(--text3)}
+.md ol{counter-reset:o}
+.md ol li{counter-increment:o}
+.md ol li::before{content:counter(o) ".";position:absolute;left:0;color:var(--text3);font-size:13px}
+.md b{color:var(--text)}
+.md code{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12.5px;
+  background:var(--code-bg);padding:1px 5px;border-radius:5px}
+.codeblk{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12.5px;line-height:20px;
+  background:var(--code-bg);border-radius:10px;padding:12px 14px;margin:8px 0;
+  overflow-x:auto;white-space:pre;color:var(--body)}
+.quote{border-left:3px solid var(--hairline);padding:2px 0 2px 12px;margin:10px 0;color:var(--text2)}
+.abar{position:absolute;left:18px;right:18px;bottom:20px;z-index:25;height:64px;
+  background:var(--card);border:1px solid var(--hairline);border-radius:20px;
+  display:flex;align-items:center;gap:4px;padding:0 12px}
+.abar .ab{display:flex;align-items:center;gap:6px;height:44px;padding:0 13px;border-radius:12px;
+  font-size:13.5px;color:var(--text2);font-weight:600}
+.abar .ab svg{width:17px;height:17px}
+.abar .ab:active{background:var(--soft)}
+.abar .dl{margin-left:auto;display:flex;align-items:center;gap:7px;height:44px;padding:0 20px;
+  border-radius:22px;background:var(--primary);color:#fff;font-size:14px;font-weight:700}
+.abar .dl svg{width:16px;height:16px}
+.abar .dl:active{background:var(--primary-press)}
+#detail .flow{height:calc(100% - 96px);padding-bottom:24px}
+/* ⋮ 下拉浮层：无阴影，1dp 描边勾边 */
+.dd{position:absolute;top:96px;right:20px;z-index:45;width:190px;background:var(--card);
+  border:1px solid var(--hairline);border-radius:20px;overflow:hidden;
+  opacity:0;visibility:hidden;pointer-events:none;transform:scale(.94) translateY(-10px);transform-origin:top right;
+  transition:opacity .19s var(--ease),transform .19s var(--ease),visibility 0s linear .19s}
+.dd.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;
+  transition:opacity .19s var(--ease),transform .19s var(--ease),visibility 0s}
+.dd button{display:flex;align-items:center;gap:9px;width:100%;height:50px;padding:0 20px;
+  font-size:15.5px;color:var(--text)}
+.dd button svg{width:17px;height:17px;color:var(--text2)}
+.dd button:active{background:var(--soft)}
+
+/* ── 发布半屏 ── */
+.scrim{position:absolute;inset:0;z-index:88;background:var(--scrim);
+  opacity:0;pointer-events:none;transition:opacity .26s var(--ease)}
+.scrim.on{opacity:1;pointer-events:auto}
+.modal{position:absolute;left:0;right:0;bottom:0;z-index:90;background:var(--bg);
+  border-radius:22px 22px 0 0;padding:14px 20px 26px;visibility:hidden;
+  transform:translateY(102%);transition:transform .3s var(--ease),visibility 0s linear .3s,background-color .35s var(--ease)}
+.modal.on{transform:none;visibility:visible;
+  transition:transform .3s var(--ease),visibility 0s,background-color .35s var(--ease)}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--track);margin:0 auto 14px}
+.modal h3{font-size:17.5px;font-weight:800;margin-bottom:12px}
+.tip{display:flex;gap:8px;align-items:flex-start;background:var(--warn-soft);color:var(--warn-ink);
+  border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;margin-bottom:12px}
+.tip svg{width:15px;height:15px;flex:none;margin-top:1px}
+.editor{background:var(--card);border-radius:14px;padding:14px;min-height:180px;
+  font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12.5px;line-height:21px;
+  color:var(--body);white-space:pre-wrap}
+.pub-foot{display:flex;align-items:center;margin-top:14px}
+.pub-foot .draft{font-size:11.5px;color:var(--text3)}
+.pub-foot .go{margin-left:auto;height:44px;padding:0 26px;border-radius:22px;
+  background:var(--primary);color:#fff;font-size:14px;font-weight:700}
+.pub-foot .go:active{background:var(--primary-press)}
+
+.toast{position:absolute;left:50%;top:52px;z-index:95;transform:translate(-50%,-12px);
+  opacity:0;visibility:hidden;pointer-events:none;max-width:86%;padding:10px 16px;border-radius:12px;
+  background:var(--text);color:var(--toast-ink);font-size:13px;line-height:1.4;
+  display:flex;align-items:center;gap:8px;
+  transition:opacity .2s var(--ease),transform .2s var(--ease),visibility 0s linear .2s,background-color .35s var(--ease),color .35s var(--ease)}
+.toast.on{opacity:1;visibility:visible;transform:translate(-50%,0);
+  transition:opacity .24s var(--ease),transform .24s var(--ease),visibility 0s,background-color .35s var(--ease),color .35s var(--ease)}
+.tdot{width:6px;height:6px;border-radius:3px;background:var(--ok);flex:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage"><div id="app" data-theme="light">
+  <div class="notch"></div>
+  <div class="statusbar"><span class="num">21:14</span>
+    <span class="sb-r"><i class="sig"></i><i class="wifi"></i><i class="bat"></i></span></div>
+
+  <!-- ══ 主界面：发现 / 我的 ══ -->
+  <div class="screen" id="main">
+    <div class="flow" id="mainFlow">
+      <section class="panel" data-panel="feed">
+        <div class="pagehead"><div class="pagetitle">发现</div>
+          <button class="rbtn" id="btnSearch" aria-label="搜索" style="margin-left:auto">
+            <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>
+          </button>
+          <button class="rbtn" id="btnMore" aria-label="更多">
+            <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z"/></svg>
+          </button>
+        </div>
+        <div id="feedList"></div>
+        <button class="loadmore" id="loadMore">加载更多</button>
+      </section>
+
+      <section class="panel" data-panel="mine" hidden>
+        <div class="pagehead"><div class="pagetitle">我的</div>
+          <button class="rbtn" id="btnGear" aria-label="设置" style="margin-left:auto">
+            <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.21,107.21,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.71,107.71,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.21,107.21,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Zm-16.1-6.5a73.93,73.93,0,0,1,0,8.68,8,8,0,0,0,1.74,5.48l14.19,17.73a91.57,91.57,0,0,1-6.23,15L187,173.11a8,8,0,0,0-5.1,2.64,74.11,74.11,0,0,1-6.14,6.14,8,8,0,0,0-2.64,5.1l-2.51,22.58a91.32,91.32,0,0,1-15,6.23l-17.74-14.19a8,8,0,0,0-5-1.75h-.48a73.93,73.93,0,0,1-8.68,0,8,8,0,0,0-5.48,1.74L100.45,215.8a91.57,91.57,0,0,1-15-6.23L82.89,187a8,8,0,0,0-2.64-5.1,74.11,74.11,0,0,1-6.14-6.14,8,8,0,0,0-5.1-2.64L46.43,170.6a91.32,91.32,0,0,1-6.23-15l14.19-17.74a8,8,0,0,0,1.74-5.48,73.93,73.93,0,0,1,0-8.68,8,8,0,0,0-1.74-5.48L40.2,100.45a91.57,91.57,0,0,1,6.23-15L69,82.89a8,8,0,0,0,5.1-2.64,74.11,74.11,0,0,1,6.14-6.14A8,8,0,0,0,82.89,69L85.4,46.43a91.32,91.32,0,0,1,15-6.23l17.74,14.19a8,8,0,0,0,5.48,1.74,73.93,73.93,0,0,1,8.68,0,8,8,0,0,0,5.48-1.74L155.55,40.2a91.57,91.57,0,0,1,15,6.23L173.11,69a8,8,0,0,0,2.64,5.1,74.11,74.11,0,0,1,6.14,6.14,8,8,0,0,0,5.1,2.64l22.58,2.51a91.32,91.32,0,0,1,6.23,15l-14.19,17.74A8,8,0,0,0,199.87,123.66Z"/></svg>
+          </button>
+        </div>
+        <div class="card mine-profile">
+          <span class="ava" style="width:56px;height:56px;background:#5B8DEF;font-size:20px">小</span>
+          <div class="col">
+            <div class="nm">小林 <span class="badge b-ok">信任作者</span></div>
+            <div class="em">demo@skillhub.local</div>
+          </div>
+        </div>
+        <div class="seg mine-seg" id="mineSeg">
+          <span class="seg-thumb" style="transform:none"></span>
+          <button class="on" data-mine="pub">我发布的 7</button>
+          <button data-mine="fav">我收藏的 4</button>
+        </div>
+        <div id="mineList"></div>
+      </section>
+    </div>
+
+    <nav class="navpill" aria-label="主导航">
+      <button class="on" data-go="feed">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM172.42,72.84l-64,32a8.05,8.05,0,0,0-3.58,3.58l-32,64A8,8,0,0,0,80,184a8.1,8.1,0,0,0,3.58-.84l64-32a8.05,8.05,0,0,0,3.58-3.58l32-64a8,8,0,0,0-10.74-10.74ZM138,138,97.89,158.11,118,118l40.15-20.07Z"/></svg>
+        发现</button>
+      <button data-go="mine">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg>
+        我的</button>
+    </nav>
+    <button class="fab" id="fab" aria-label="发布技能">
+      <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>
+    </button>
+  </div>
+
+  <!-- ══ 设置（首屏） ══ -->
+  <div class="screen" id="settings">
+    <div class="flow">
+      <div class="backrow">
+        <button class="rbtn" id="setBack" aria-label="返回">
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg>
+        </button>
+      </div>
+      <div class="pagetitle" style="margin-bottom:16px">设置</div>
+
+      <div class="card">
+        <div class="profile">
+          <span class="ava" style="width:44px;height:44px;background:#5B8DEF;font-size:16px">小</span>
+          <div class="col">
+            <div class="nm">小林</div>
+            <div class="em">demo@skillhub.local</div>
+            <div class="hint">点击头像上传新头像</div>
+          </div>
+          <button class="rbtn sm" id="btnEditNick" aria-label="修改昵称">
+            <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="row" id="rowNick"><span class="lb">昵称</span><span class="val">小林</span>
+          <svg class="car" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg></div>
+        <div class="divider"></div>
+        <div class="row" id="rowPwd"><span class="lb">修改密码</span><span class="val">已设置</span>
+          <svg class="car" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg></div>
+      </div>
+
+      <!-- ══ 新增：外观 ══ -->
+      <div class="grp">外观</div>
+      <div class="card">
+        <div class="ap-head">
+          <div class="ap-title">主题外观</div>
+          <div class="ap-sub">浅色与深色，切换后立即生效，选择会保存在本机</div>
+        </div>
+        <div class="seg" id="themeSeg" role="tablist" aria-label="主题外观">
+          <span class="seg-thumb"></span>
+          <button class="on" data-mode="light" role="tab" aria-selected="true">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg>
+            浅色</button>
+          <button data-mode="dark" role="tab" aria-selected="false">
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg>
+            深色</button>
+        </div>
+      </div>
+
+      <div class="grp">隐私</div>
+      <div class="card">
+        <div class="prow" id="rowContact">
+          <div class="col">
+            <div class="t">允许联系</div>
+            <div class="s">开启后其他登录用户可在你的技能页看到邮箱</div>
+          </div>
+          <span class="switch" id="contactSwitch"><span class="knob"></span></span>
+        </div>
+      </div>
+
+      <div class="grp">帮助</div>
+      <div class="card">
+        <div class="row" id="rowSupport"><span class="lb">联系管理员</span><span class="val">账号、举报与使用问题</span>
+          <svg class="car" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg></div>
+      </div>
+
+      <div class="logout" id="btnLogout">退出登录</div>
+      <div class="verline num">SkillHub Android v1.0.7</div>
+    </div>
+  </div>
+
+  <!-- ══ 技能详情 ══ -->
+  <div class="screen" id="detail">
+    <div class="flow">
+      <div class="d-top">
+        <button class="rbtn" id="dBack" aria-label="返回">
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg>
+        </button>
+        <span class="sp"></span>
+        <button class="rbtn" id="dStar" aria-label="收藏">
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M239.18,97.26A16.38,16.38,0,0,0,224.92,86l-59-4.76L143.14,26.15a16.36,16.36,0,0,0-30.27,0L90.11,81.23,31.08,86a16.46,16.46,0,0,0-9.37,28.86l45,38.83L53,211.75a16.38,16.38,0,0,0,24.5,17.82L128,198.49l50.53,31.08A16.4,16.4,0,0,0,203,211.75l-13.76-58.07,45-38.83A16.43,16.43,0,0,0,239.18,97.26Zm-15.34,5.47-48.7,42a8,8,0,0,0-2.56,7.91l14.88,62.8a.37.37,0,0,1-.17.48c-.18.14-.23.11-.38,0l-54.72-33.65a8,8,0,0,0-8.38,0L69.09,215.94c-.15.09-.19.12-.38,0a.37.37,0,0,1-.17-.48l14.88-62.8a8,8,0,0,0-2.56-7.91l-48.7-42c-.12-.1-.23-.19-.13-.5s.18-.27.33-.29l63.92-5.16A8,8,0,0,0,103,91.86l24.62-59.61c.08-.17.11-.25.35-.25s.27.08.35.25L153,91.86a8,8,0,0,0,6.75,4.92l63.92,5.16c.15,0,.24,0,.33.29S224,102.63,223.84,102.73Z"/></svg>
+        </button>
+        <button class="rbtn" id="dMore" aria-label="更多">
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z"/></svg>
+        </button>
+      </div>
+      <div class="d-title" id="dTitle">会议纪要</div>
+      <div class="d-author"><span class="dot" style="background:#5B8DEF"></span>小林 · 更新于 2 天前
+        <span class="uses num">128 次使用</span></div>
+      <span class="contact-link" id="contactAuthor">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48Zm-96,85.15L52.57,64H203.43ZM98.71,128,40,181.81V74.19Zm11.84,10.85,12,11.05a8,8,0,0,0,10.82,0l12-11.05,58,53.15H52.57ZM157.29,128,216,74.18V181.82Z"/></svg>
+        联系作者</span>
+      <div class="card md">
+        <h1>会议纪要</h1>
+        <h2>何时使用</h2>
+        <p>当你有一份录音转写或零散笔记，需要快速产出结构化纪要时。</p>
+        <h2>步骤</h2>
+        <ol>
+          <li>提取<b>决议事项</b>，标注负责人与截止时间</li>
+          <li>汇总待办，按优先级排序</li>
+          <li>按下方模板输出，保留 <code>原始措辞</code></li>
+        </ol>
+        <h2>输出模板</h2>
+        <div class="codeblk">会议主题：
+时间 / 参会人：
+决议事项：
+待办事项：</div>
+        <div class="quote">注意：专有名词保持原样，不要改写。</div>
+      </div>
+    </div>
+    <div class="dd" id="dd">
+      <button id="ddContact">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48Zm-96,85.15L52.57,64H203.43ZM98.71,128,40,181.81V74.19Zm11.84,10.85,12,11.05a8,8,0,0,0,10.82,0l12-11.05,58,53.15H52.57ZM157.29,128,216,74.18V181.82Z"/></svg>
+        联系作者</button>
+      <button id="ddReport">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z"/></svg>
+        举报技能</button>
+    </div>
+    <div class="abar">
+      <button class="ab" id="btnCopy">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg>
+        复制</button>
+      <button class="ab" id="btnReport">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z"/></svg>
+        举报</button>
+      <button class="dl" id="btnDl">
+        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>
+        下载 md</button>
+    </div>
+  </div>
+
+  <!-- ══ 发布半屏 ══ -->
+  <div class="scrim" id="scrim"></div>
+  <div class="modal" id="modal">
+    <div class="grab"></div>
+    <h3>发布技能</h3>
+    <div class="tip">
+      <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"/></svg>
+      头部缺少 name / description 会发布失败；版本号不写默认 1.0.0</div>
+    <div class="editor">---
+name: 周报生成器
+description: 把本周零散记录汇总成结构化周报
+version: 1.0.0
+---
+
+# 周报生成器
+
+## 何时使用
+周五需要把一周的笔记汇总成周报时。</div>
+    <div class="pub-foot">
+      <span class="draft num">已保存草稿 · 21:14</span>
+      <button class="go" id="btnPub">发布</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"><span class="tdot"></span><span id="toastMsg"></span></div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const app=$('#app');
+
+/* ── 数据（演示库种子） ── */
+const SKILLS=[
+ {n:'会议纪要',v:'v1.2.0',c:'#2D9CDB',d:'把录音转写整理成结构化会议纪要，自动提取决议与待办，支持直接粘贴进周报。',a:'小林',u:128,t:'2 天前'},
+ {n:'SQL 优化助手',v:'v2.1.0',c:'#27AE60',d:'粘贴慢查询与执行计划，给出索引建议与改写对照，标注每一步的预期收益。',a:'小林',u:214,t:'5 天前'},
+ {n:'小红书爆款标题',v:'v1.0.1',c:'#F2994A',d:'根据主题生成 10 个可点击标题，带表情符号与悬念钩子，附封面文案建议。',a:'张伟',u:86,t:'1 周前'},
+ {n:'简历优化',v:'v1.1.0',c:'#9B51E0',d:'用 STAR 法则重写项目经历，量化成果，并按目标 JD 补齐关键词。',a:'张伟',u:57,t:'1 周前'},
+ {n:'商务英文邮件',v:'v1.0.0',c:'#E07A5F',d:'中文草稿转商务英文，提供礼貌、坚定、跟进三种语气，保留关键数字。',a:'小林',u:39,t:'2 周前'}
+];
+const MINE=[
+ {n:'会议纪要',v:'v1.2.0',c:'#2D9CDB',b:['b-ok','已上架'],s:'128 次使用'},
+ {n:'SQL 优化助手',v:'v2.1.0',c:'#27AE60',b:['b-ok','已上架'],s:'214 次使用'},
+ {n:'商务英文邮件',v:'v1.0.0',c:'#E07A5F',b:['b-ok','已上架'],s:'39 次使用'},
+ {n:'周报生成器',v:'v1.0.0',c:'#F2C94C',b:['b-warn','待审核'],s:'提交于 3 小时前'},
+ {n:'数据分析提示词',v:'v0.9.0',c:'#EB5757',b:['b-danger','未通过'],s:'未通过：正文太简单'}
+];
+const FAVS=[
+ {n:'小红书爆款标题',v:'v1.0.1',c:'#F2994A',b:['b-ok','已上架'],s:'张伟 · 86 次使用'},
+ {n:'简历优化',v:'v1.1.0',c:'#9B51E0',b:['b-ok','已上架'],s:'张伟 · 57 次使用'},
+ {n:'短视频脚本',v:'v1.3.0',c:'#6C6CE5',b:['b-ok','已上架'],s:'陈默 · 64 次使用'},
+ {n:'睡觉',v:'v1.0.0',c:'#219653',b:['b-gray','已下架'],s:'已下架：涉嫌侵权'}
+];
+function skillCard(s,i){return `<article class="skill" data-i="${i}">
+  <div class="sk-top"><span class="sq" style="background:${s.c}">${s.n[0]}</span>
+    <div class="sk-name">${s.n}<span class="ver num">${s.v}</span></div>
+    <span class="when">${s.t}</span></div>
+  <div class="sk-div"></div><p class="sk-desc">${s.d}</p>
+  <div class="sk-foot num">${s.a} · ${s.u} 次使用</div></article>`;}
+function mineRow(s){return `<div class="mrow">
+  <div class="top"><span class="sq" style="background:${s.c}">${s.n[0]}</span>
+    <div class="sk-name">${s.n}<span class="ver num">${s.v}</span></div>
+    <span class="badge ${s.b[0]}" style="margin-left:auto">${s.b[1]}</span></div>
+  <div class="sub">${s.s}</div></div>`;}
+$('#feedList').innerHTML=SKILLS.slice(0,3).map(skillCard).join('');
+$('#mineList').innerHTML=MINE.map(mineRow).join('');
+$('#loadMore').onclick=()=>{
+  $('#feedList').innerHTML=SKILLS.map(skillCard).join('');
+  $('#loadMore').hidden=true;toast('已加载全部 5 条');};
+
+/* ── toast：每个副作用一句解释 ── */
+let toastT;
+function toast(msg){const t=$('#toast');$('#toastMsg').textContent=msg;t.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800);}
+
+/* ── 主题引擎：一个意图多条通路（分段控件 / 键盘 L、D），同一函数 ── */
+function setTheme(mode,silent){
+  app.dataset.theme=mode;
+  $$('#themeSeg button').forEach(b=>{const on=b.dataset.mode===mode;
+    b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
+  try{localStorage.setItem('skillhub-theme',mode);}catch(e){}
+  if(!silent) toast(mode==='dark'?'已切换为深色模式':'已切换为浅色模式');
+}
+$$('#themeSeg button').forEach(b=>b.onclick=()=>setTheme(b.dataset.mode));
+
+/* ── 屏幕与面板 ── */
+function goScreen(id){
+  $('#settings').classList.toggle('on',id==='settings');
+  $('#detail').classList.toggle('on',id==='detail');
+  $('#main').style.visibility=(id==='main')?'visible':'hidden';
+  $('#dd').classList.remove('on');
+}
+function setTab(name){
+  $$('#main .panel').forEach(p=>p.hidden=p.dataset.panel!==name);
+  $$('.navpill button').forEach(b=>b.classList.toggle('on',b.dataset.go===name));
+  $('#mainFlow').scrollTop=0;
+}
+function openDetail(i){
+  const s=SKILLS[i]||SKILLS[0];
+  $('#dTitle').textContent=s.n;
+  goScreen('detail');$('#detail .flow').scrollTop=0;
+}
+function openPublish(on){
+  $('#scrim').classList.toggle('on',on);$('#modal').classList.toggle('on',on);
+}
+$('#setBack').onclick=()=>{goScreen('main');setTab('mine');};
+$('#btnGear').onclick=()=>goScreen('settings');
+$$('.navpill button').forEach(b=>b.onclick=()=>setTab(b.dataset.go));
+$('#feedList').onclick=e=>{const c=e.target.closest('.skill');if(c)openDetail(+c.dataset.i);};
+$('#mineList').onclick=e=>{const r=e.target.closest('.mrow');if(r)openDetail(0);};
+$('#dBack').onclick=()=>goScreen('main');
+$('#fab').onclick=()=>openPublish(true);
+$('#scrim').onclick=()=>openPublish(false);
+$('#btnPub').onclick=()=>{openPublish(false);toast('已提交审核，通过后自动上架');};
+
+/* ── 我的分段 ── */
+$$('#mineSeg button').forEach((b,idx)=>b.onclick=()=>{
+  $$('#mineSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  $('#mineSeg .seg-thumb').style.transform=idx?'translateX(100%)':'none';
+  $('#mineList').innerHTML=(idx?FAVS:MINE).map(mineRow).join('');
+});
+
+/* ── 设置页各行 ── */
+$('#rowNick').onclick=$('#btnEditNick').onclick=()=>toast('改名冷却中，可用时间 2026-12-08');
+$('#rowPwd').onclick=()=>toast('修改密码需要验证当前密码');
+$('#rowContact').onclick=()=>{const sw=$('#contactSwitch');sw.classList.toggle('off');
+  toast(sw.classList.contains('off')?'已关闭允许联系':'已开启允许联系');};
+$('#rowSupport').onclick=()=>toast('管理员邮箱已复制：2630307115@qq.com');
+$('#btnLogout').onclick=()=>toast('确定退出登录？在正式包中会二次确认');
+
+/* ── 详情动作 ── */
+let starred=false;
+$('#dStar').onclick=()=>{starred=!starred;
+  $('#dStar').style.color=starred?'var(--primary-ink)':'';
+  $('#dStar').style.background=starred?'var(--primary-soft)':'';
+  toast(starred?'已收藏':'已取消收藏');};
+$('#dMore').onclick=e=>{e.stopPropagation();$('#dd').classList.toggle('on');};
+$('#ddContact').onclick=$('#contactAuthor').onclick=()=>{
+  $('#dd').classList.remove('on');toast('作者邮箱已复制：demo@skillhub.local');};
+$('#ddReport').onclick=$('#btnReport').onclick=()=>{
+  $('#dd').classList.remove('on');toast('已收到举报，我们会尽快处理');};
+$('#btnCopy').onclick=()=>toast('已复制全文（含 YAML 头部）');
+$('#btnDl').onclick=()=>toast('已保存到 Download/SkillHub/meeting-minutes-v1.2.0.md');
+$('#btnSearch').onclick=()=>toast('搜索：输入关键词匹配名称与描述');
+$('#btnMore').onclick=()=>toast('列表已刷新');
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#dd')&&!e.target.closest('#dMore'))$('#dd').classList.remove('on');});
+
+/* ── 键盘通路：Esc 逐层退出；L / D 切主题 ── */
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if($('#modal').classList.contains('on'))openPublish(false);
+    else if($('#detail').classList.contains('on'))goScreen('main');
+    else if($('#settings').classList.contains('on')){goScreen('main');setTab('mine');}
+  }
+  if($('#settings').classList.contains('on')){
+    if(e.key==='l'||e.key==='L')setTheme('light');
+    if(e.key==='d'||e.key==='D')setTheme('dark');
+  }
+});
+
+/* 恢复上次选择（正式包对应 SharedPreferences） */
+try{const saved=localStorage.getItem('skillhub-theme');
+  if(saved==='dark')setTheme('dark',true);}catch(e){}
+
+/* ── 关键屏声明：截图器只枚举这份清单 ── */
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+window.__UI_CAPTURE__={
+  reset:async()=>{openPublish(false);goScreen('main');setTab('feed');setTheme('light',true);
+    $('#feedList').innerHTML=SKILLS.slice(0,3).map(skillCard).join('');$('#loadMore').hidden=false;
+    $('#mineSeg .seg-thumb').style.transform='none';
+    $$('#mineSeg button').forEach((x,i)=>x.classList.toggle('on',i===0));
+    $('#mineList').innerHTML=MINE.map(mineRow).join('');
+    $('#mainFlow').scrollTop=0;await wait(420);},
+  states:[
+    {id:'feed-light',label:'发现 · 浅色（首屏）',go:async()=>{openPublish(false);setTheme('light',true);goScreen('main');setTab('feed');await wait(420);}},
+    {id:'settings-light',label:'设置 · 浅色',go:async()=>{goScreen('settings');setTheme('light',true);await wait(420);}},
+    {id:'settings-dark',label:'设置 · 深色',go:async()=>{goScreen('settings');setTheme('dark',true);await wait(420);}},
+    {id:'feed-dark',label:'发现 · 深色',go:async()=>{setTheme('dark',true);goScreen('main');setTab('feed');await wait(420);}},
+    {id:'mine-dark',label:'我的 · 深色',go:async()=>{setTheme('dark',true);goScreen('main');setTab('mine');await wait(420);}},
+    {id:'detail-dark',label:'技能详情 · 深色',go:async()=>{setTheme('dark',true);openDetail(0);await wait(420);}},
+    {id:'publish-dark',label:'发布半屏 · 深色',go:async()=>{setTheme('dark',true);goScreen('main');setTab('feed');openPublish(true);await wait(420);}}
+  ]};
+</script>
+</body>
+</html>

@@ -16,11 +16,20 @@ public final class Dtos {
 
     public record Me(long id, String email, String nickname, String avatarColor, String role,
                      String status, boolean hasPassword, String createdAt,
-                     String nicknameUpdatedAt, String canRenameAt, String avatarUrl) {
+                     String nicknameUpdatedAt, String canRenameAt, String avatarUrl,
+                     boolean contactable) {
     }
 
     public record AdminUser(long id, String email, String nickname, String avatarColor, String role,
-                            String status, boolean hasPassword, String createdAt, long skillCount) {
+                            String status, boolean hasPassword, String createdAt, long skillCount,
+                            long resolvedReportCount, long pendingReportCount) {
+    }
+
+    /** 人员管理弹窗 / 举报详情作者风控用；canBan 由后端统一计算，客户端不重复判权限。 */
+    public record AdminUserDetail(long id, String email, String nickname, String avatarColor, String role,
+                                  String status, boolean hasPassword, String createdAt, long skillCount,
+                                  long resolvedReportCount, long pendingReportCount,
+                                  int banThreshold, boolean canBan) {
     }
 
     public record Auth(String token, String tokenType, String expiresAt, Me user) {
@@ -40,14 +49,23 @@ public final class Dtos {
     public record SkillDetail(long id, String name, String description, String version,
                               String status, PublicUser author, long useCount, String createdAt,
                               String updatedAt, boolean favorited, Long reportCount,
-                              String contentMd, String rejectReason) {
+                              String contentMd, String rejectReason, boolean authorContactable) {
 
-        public static SkillDetail from(SkillSummary summary, String contentMd, String rejectReason) {
+        public static SkillDetail from(SkillSummary summary, String contentMd, String rejectReason,
+                                       boolean authorContactable) {
             return new SkillDetail(summary.id(), summary.name(), summary.description(),
                     summary.version(), summary.status(), summary.author(), summary.useCount(),
                     summary.createdAt(), summary.updatedAt(), summary.favorited(), summary.reportCount(),
-                    contentMd, rejectReason);
+                    contentMd, rejectReason, authorContactable);
         }
+    }
+
+    /** 作者主动点击「联系作者」后才按需返回；不进入列表/详情等通用接口。 */
+    public record AuthorContact(String nickname, String email) {
+    }
+
+    /** 设置页「联系管理员」按需返回。 */
+    public record SupportContact(String email) {
     }
 
     public record SkillAdminDetail(long id, String name, String description, String version,
@@ -75,6 +93,11 @@ public final class Dtos {
 
     public record AuditItem(long id, String action, String targetType, long targetId, String note,
                             String createdAt, long adminId, String adminNickname) {
+    }
+
+    /** 公告：发现页弹窗读取；发布者只暴露昵称，不暴露邮箱。 */
+    public record Announcement(long id, String title, String content, String authorNickname, String createdAt,
+                               String imageUrl) {
     }
 
     public record EnumItem(String value, String label) {

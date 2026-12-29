@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Arrays;
@@ -30,6 +31,22 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
         resolvers.add(new CurrentUserArgumentResolver());
+    }
+
+    /**
+     * 版本更新：/download/** 直接映射到磁盘目录，不需要登录、不经过 /api/v1。
+     * 目录里放 version.json 与安装包；留空则不注册，接口返回 404。
+     */
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        String dir = props.downloadDir();
+        if (dir == null || dir.isBlank()) return;
+        String location = dir.startsWith("file:") || dir.startsWith("classpath:")
+                ? dir
+                : "file:" + (dir.endsWith("/") ? dir : dir + "/");
+        registry.addResourceHandler("/download/**")
+                .addResourceLocations(location)
+                .setCachePeriod(0);
     }
 
     @Override

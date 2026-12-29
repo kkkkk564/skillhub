@@ -329,12 +329,15 @@ private class LiveGlass(radiusPx: Float) {
 }
 
 object Glass {
-    /** 导航白磨砂 66%：浅雾面压住背后文字，黑影淡成浅灰 */
-    val navTint = Color.argb(168, 255, 255, 255)
-    /** 导航软边 墨 8%：浅底上勾出轮廓，不用白亮边 */
-    val navRim = Color.argb(20, 20, 22, 26)
-    /** FAB 靛蓝磨砂 78%：更实的罩染，白加号站得住、黑影更淡 */
-    val fabTint = Color.argb(199, 79, 70, 229)
+    /** 导航磨砂：浅色白雾面 66%；深色用冷炭 #212630@78%，与卡片 #191D24 拉开一档 */
+    val navTint: Int get() = if (C.isDark) Color.argb(199, 33, 38, 48) else Color.argb(168, 255, 255, 255)
+    /** 导航软边：浅色墨 8% 勾轮廓；深色改白 16% 亮边 */
+    val navRim: Int get() = if (C.isDark) Color.argb(40, 255, 255, 255) else Color.argb(20, 20, 22, 26)
+    /** FAB 靛蓝磨砂：深色提到 90%（白胶囊当选中态，FAB 需要更实才不被压住）；浅色保持 78% */
+    val fabTint: Int get() = Color.argb(
+        if (C.isDark) 230 else 199,
+        Color.red(C.primary), Color.green(C.primary), Color.blue(C.primary)
+    )
     /** 导航接触阴影 墨 10%（原 18%，调淡减黑影） */
     val navShadow = Color.argb(26, 20, 22, 26)
     /** FAB 接触阴影 靛 22%（原 35%，调淡减黑影） */

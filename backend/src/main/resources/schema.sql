@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_color        VARCHAR(16)  NOT NULL DEFAULT '#5B8DEF',
     role                VARCHAR(16)  NOT NULL DEFAULT 'user',
     status              VARCHAR(16)  NOT NULL DEFAULT 'active',
+    contactable         TINYINT(1)   NOT NULL DEFAULT 1,
     failed_attempts     INT          NOT NULL DEFAULT 0,
     locked_until        VARCHAR(32)           DEFAULT NULL,
     nickname_updated_at VARCHAR(32)           DEFAULT NULL,
@@ -114,6 +115,31 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     KEY idx_audit_created (created_at),
     KEY idx_audit_admin (admin_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+
+-- 公告：管理员在「发现」页公告弹窗里发布，所有用户可见（读取不需要登录）
+CREATE TABLE IF NOT EXISTS announcements (
+    id         BIGINT        NOT NULL AUTO_INCREMENT,
+    author_id  BIGINT        NOT NULL,
+    title      VARCHAR(60)   NOT NULL,
+    content    VARCHAR(2000) NOT NULL,
+    created_at VARCHAR(32)   NOT NULL,
+    image_data       MEDIUMTEXT  NULL,
+    image_mime       VARCHAR(32) NULL,
+    image_updated_at VARCHAR(32) NULL,
+    PRIMARY KEY (id),
+    KEY idx_announcements_created (created_at, id),
+    CONSTRAINT fk_announcements_author FOREIGN KEY (author_id) REFERENCES users (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+
+-- 旧库升级：同上，幂等补齐公告配图三列
+SET @has_notice_img = (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'announcements' AND column_name = 'image_data');
+SET @ddl = IF(@has_notice_img = 0,
+    'ALTER TABLE announcements ADD COLUMN image_data MEDIUMTEXT NULL, ADD COLUMN image_mime VARCHAR(32) NULL, ADD COLUMN image_updated_at VARCHAR(32) NULL',
+    'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 -- 旧库升级：CREATE TABLE IF NOT EXISTS 不会给已存在的表加列，这里幂等补齐头像两列
 SET @has_avatar_col = (SELECT COUNT(*) FROM information_schema.columns

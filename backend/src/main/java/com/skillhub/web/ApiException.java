@@ -43,6 +43,12 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", message);
     }
 
+    /** 账号已被管理员封禁；所有入口共用同一条含联系方式的提示。 */
+    public static ApiException accountBanned() {
+        return new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_BANNED",
+                "账号已被封禁，请联系管理员 2630307115@qq.com");
+    }
+
     public static ApiException forbidden(String code, String message) {
         return new ApiException(HttpStatus.FORBIDDEN, code, message);
     }

@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="用 SkillHub 项目的真实代码和业务需求讲解 Java 集合框架：List、Set、Map、LinkedHashMap、Stream、Optional 与选型速查。">
+<title>Java 集合框架 · SkillHub 实战讲义</title>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('skillhub-collections-theme');
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+  } catch (error) {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F4F5F7;
+  --surface: #FFFFFF;
+  --surface-2: #F8F9FB;
+  --ink: #14161A;
+  --body: #3B4250;
+  --muted: #697180;
+  --line: #E2E5EB;
+  --line-soft: #EDF0F4;
+  --brand: #4F46E5;
+  --brand-solid: #4F46E5;
+  --brand-solid-hover: #4338CA;
+  --brand-strong: #3730A3;
+  --brand-soft: #EEF0FF;
+  --list: #4F46E5;
+  --list-soft: #EEF0FF;
+  --set: #0F766E;
+  --set-soft: #E6F5F3;
+  --map: #B45309;
+  --map-soft: #FDF3E1;
+  --misc: #0369A1;
+  --misc-soft: #E7F2FA;
+  --ok: #16794A;
+  --ok-soft: #E8F8EE;
+  --danger: #B42318;
+  --danger-soft: #FDECEA;
+  --hero-glow: #DEE2FF;
+  --topbar-bg: rgba(244, 245, 247, .88);
+  --overlay: rgba(12, 14, 20, .46);
+  --code-bg: #151827;
+  --code-top: #1D2133;
+  --code-ink: #E8ECF8;
+  --code-muted: #8E99B7;
+  --code-line: rgba(255, 255, 255, .08);
+  --shadow: 0 1px 2px rgba(20, 22, 26, .04), 0 18px 40px -30px rgba(20, 22, 26, .25);
+  --radius: 24px;
+  --mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0E1015;
+  --surface: #161A22;
+  --surface-2: #1C212C;
+  --ink: #F2F4F8;
+  --body: #C6CCD6;
+  --muted: #98A1B1;
+  --line: #2A313E;
+  --line-soft: #232A36;
+  --brand: #9A94FF;
+  --brand-strong: #BDB8FF;
+  --brand-soft: #252952;
+  --list: #B4AEFF;
+  --list-soft: #252952;
+  --set: #66D7CA;
+  --set-soft: #123330;
+  --map: #F3B562;
+  --map-soft: #3A2A15;
+  --misc: #7CC4F5;
+  --misc-soft: #152D40;
+  --ok: #7BE3A4;
+  --ok-soft: #153222;
+  --danger: #FF9B90;
+  --danger-soft: #3C1D1B;
+  --hero-glow: #232852;
+  --topbar-bg: rgba(14, 16, 21, .88);
+  --overlay: rgba(0, 0, 0, .62);
+  --code-bg: #0B0E17;
+  --code-top: #131827;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .02);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--body);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--brand); color: #fff; }
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
+.skip-link {
+  position: fixed; left: 16px; top: -70px; z-index: 200;
+  padding: 10px 14px; border-radius: 10px;
+  background: #4F46E5; color: #fff; font-weight: 700; font-size: 13px;
+  transition: top .2s ease;
+}
+.skip-link:focus { top: 12px; text-decoration: none; }
+.progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 120; pointer-events: none; }
+.progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #4F46E5, #22C55E); border-radius: 0 3px 3px 0; }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 60;
+  height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 max(24px, calc((100vw - 1280px) / 2 + 24px));
+  background: var(--topbar-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); min-width: 0; }
+.brand:hover { text-decoration: none; }
+.brand-mark {
+  width: 32px; height: 32px; border-radius: 10px; flex: none;
+  background: #4F46E5; color: #fff; display: grid; place-items: center;
+  font: 800 11px/1 var(--mono); letter-spacing: .03em;
+  box-shadow: 0 8px 18px -10px rgba(79, 70, 229, .8);
+}
+.brand-copy { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.brand-copy strong { font-size: 13.5px; font-weight: 760; white-space: nowrap; }
+.brand-copy small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 38px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap;
+  transition: border-color .2s ease, background .2s ease, color .2s ease;
+}
+.icon-btn:hover { border-color: var(--brand); color: var(--brand); }
+.icon-btn svg { width: 15px; height: 15px; flex: none; }
+.toc-toggle { display: none; }
+html[data-theme="dark"] .icon-sun { display: none; }
+html:not([data-theme="dark"]) .icon-moon { display: none; }
+
+/* Layout */
+.shell {
+  width: 100%; max-width: 1280px; margin: 0 auto;
+  padding: 32px 24px 64px;
+  display: grid; grid-template-columns: 244px minmax(0, 880px); gap: 36px;
+  justify-content: center; align-items: start;
+}
+.sidebar { min-width: 0; align-self: stretch; }
+.sidebar-inner {
+  position: sticky; top: 88px; max-height: calc(100vh - 112px);
+  overflow-y: auto; padding: 4px 4px 20px; scrollbar-width: thin;
+}
+.side-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 0 8px; }
+.side-kicker { margin: 0; color: var(--brand); font: 700 10.5px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.side-title { margin: 5px 0 0; color: var(--ink); font-size: 16px; font-weight: 800; line-height: 1.4; }
+.side-close { display: none; }
+.toc { display: flex; flex-direction: column; gap: 3px; margin-top: 20px; }
+.toc a {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 12px; border-radius: 11px;
+  color: var(--muted); font-size: 13px; line-height: 1.45; font-weight: 580;
+  transition: background .2s ease, color .2s ease;
+}
+.toc a:hover { background: var(--surface); color: var(--ink); text-decoration: none; }
+.toc-num { width: 18px; flex: none; font: 700 10.5px/1.4 var(--mono); letter-spacing: .03em; color: var(--muted); }
+.toc a.active { background: var(--brand-soft); color: var(--brand-strong); font-weight: 720; }
+.toc a.active .toc-num { color: var(--brand); }
+.side-card { margin: 24px 8px 0; padding: 15px 15px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.side-card strong { display: block; color: var(--ink); font-size: 12.5px; margin-bottom: 4px; }
+.side-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.side-card code { font-size: 10.5px; }
+.nav-overlay { display: none; }
+
+/* Main cards */
+.main { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+/* Hero */
+.hero {
+  position: relative; overflow: hidden;
+  padding: 44px 42px 40px;
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 34px; align-items: center;
+  background: radial-gradient(110% 120% at 100% 0%, var(--hero-glow) 0%, transparent 56%), var(--surface);
+}
+.hero-copy { min-width: 0; }
+.hero-kicker {
+  display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+  color: var(--brand-strong); font: 800 11px/1.4 var(--mono); letter-spacing: .14em;
+}
+.hero-kicker::before { content: ""; width: 22px; height: 2px; border-radius: 2px; background: var(--brand); }
+.hero h1 {
+  margin: 0; color: var(--ink);
+  font-size: clamp(32px, 4.1vw, 46px); line-height: 1.16; letter-spacing: -.035em; font-weight: 820;
+}
+.hero h1 em { display: inline-block; font-style: normal; color: var(--brand); }
+.hero-lead { margin: 18px 0 0; max-width: 34em; color: var(--body); font-size: 15.5px; line-height: 1.85; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px; border: 1px solid transparent;
+  font-size: 13px; font-weight: 700; line-height: 1.3;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease, color .18s ease;
+}
+.btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn-primary { background: var(--brand-solid); color: #fff; box-shadow: 0 12px 26px -16px rgba(79, 70, 229, .95); }
+.btn-primary:hover { background: var(--brand-solid-hover); }
+.btn-secondary { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.btn-secondary:hover { border-color: var(--brand); color: var(--brand); }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
+.meta-pill {
+  display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 11px; font-weight: 620; line-height: 1.4;
+}
+.hero-board {
+  position: relative; min-width: 0; padding: 16px 16px 14px; border-radius: 20px;
+  background: #151827; color: var(--code-ink); border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 26px 50px -30px rgba(20, 22, 26, .7);
+  transform: rotate(.35deg);
+}
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: var(--code-muted); font: 600 10px/1.4 var(--mono); letter-spacing: .05em; }
+.board-dots { display: inline-flex; gap: 5px; }
+.board-dots i { width: 7px; height: 7px; border-radius: 50%; background: #FF6B6B; }
+.board-dots i:nth-child(2) { background: #F5C451; }
+.board-dots i:nth-child(3) { background: #4ECB71; }
+.type-row {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 11px; align-items: start;
+  padding: 12px 11px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .035);
+}
+.type-row + .type-row { margin-top: 8px; }
+.type-tag { display: inline-flex; justify-content: center; padding: 4px 6px; border-radius: 8px; font: 700 12px/1.45 var(--mono); }
+.type-tag.list { color: #C1BCFF; background: rgba(99, 91, 232, .24); }
+.type-tag.set { color: #8CE7DB; background: rgba(13, 148, 136, .25); }
+.type-tag.map { color: #FFD08A; background: rgba(180, 83, 9, .28); }
+.type-body strong { display: block; color: #F4F6FF; font-size: 13px; font-weight: 650; line-height: 1.45; }
+.type-body span { display: block; margin-top: 2px; color: #A2AEC9; font-size: 11.5px; line-height: 1.55; }
+.board-foot { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .13); color: #8E99B7; font: 500 10px/1.5 var(--mono); }
+
+/* Sections */
+.section { padding: 40px 42px 42px; scroll-margin-top: 88px; }
+.section-head { margin-bottom: 20px; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--brand); font: 700 11.5px/1.4 var(--mono); letter-spacing: .11em; text-transform: uppercase;
+}
+.eyebrow::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: currentColor; opacity: .7; }
+.section h2 { margin: 9px 0 0; color: var(--ink); font-size: clamp(24px, 3vw, 31px); line-height: 1.28; letter-spacing: -.025em; font-weight: 810; }
+.section h3 { margin: 28px 0 8px; color: var(--ink); font-size: 17.5px; line-height: 1.45; letter-spacing: -.01em; font-weight: 760; }
+.lead { margin: 12px 0 0; max-width: 64ch; font-size: 15.5px; line-height: 1.85; color: var(--body); }
+.section p { margin: 10px 0; }
+.section ul, .section ol { margin: 10px 0; padding-left: 1.35em; }
+.section li { margin: 5px 0; }
+strong { color: var(--ink); font-weight: 720; }
+:not(pre) > code {
+  padding: .14em .38em; border-radius: 6px;
+  background: var(--brand-soft); color: var(--brand-strong);
+  font-family: var(--mono); font-size: .87em; overflow-wrap: anywhere;
+}
+.tag {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); color: var(--muted);
+  font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap;
+}
+.tag.list { background: var(--list-soft); color: var(--list); border-color: transparent; }
+.tag.set { background: var(--set-soft); color: var(--set); border-color: transparent; }
+.tag.map { background: var(--map-soft); color: var(--map); border-color: transparent; }
+.tag.misc { background: var(--misc-soft); color: var(--misc); border-color: transparent; }
+
+/* Callouts */
+.callout {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 11px;
+  margin: 16px 0; padding: 14px 16px; border-radius: 15px;
+  border: 1px solid var(--line); background: var(--surface-2);
+}
+.callout-icon {
+  width: 27px; height: 27px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--brand-soft); color: var(--brand);
+  font: 800 11px/1 var(--mono);
+}
+.callout-title { display: block; color: var(--ink); font-size: 13.5px; font-weight: 740; line-height: 1.55; margin-bottom: 2px; }
+.callout p { margin: 0; font-size: 13.5px; line-height: 1.8; color: var(--body); }
+.callout.tip { border-color: color-mix(in srgb, var(--set) 22%, var(--line)); }
+.callout.tip .callout-icon { background: var(--set-soft); color: var(--set); }
+.callout.warn { border-color: color-mix(in srgb, var(--map) 24%, var(--line)); }
+.callout.warn .callout-icon { background: var(--map-soft); color: var(--map); }
+.callout.danger { border-color: color-mix(in srgb, var(--danger) 22%, var(--line)); }
+.callout.danger .callout-icon { background: var(--danger-soft); color: var(--danger); }
+
+/* Code cards */
+.code-card {
+  margin: 16px 0; border-radius: 16px; overflow: hidden;
+  background: var(--code-bg); border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 22px 38px -28px rgba(12, 15, 24, .75);
+}
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 12px 9px 15px; background: var(--code-top); border-bottom: 1px solid var(--code-line);
+}
+.code-file { display: flex; align-items: center; gap: 8px; min-width: 0; color: #D6DDF2; font: 500 11px/1.5 var(--mono); }
+.file-dot { width: 7px; height: 7px; border-radius: 50%; background: #7C8CFF; flex: none; }
+.code-file span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-tools { display: flex; align-items: center; gap: 9px; flex: none; }
+.code-note { color: var(--code-muted); font: 500 10px/1.5 var(--mono); white-space: nowrap; }
+.copy-btn {
+  border: 1px solid rgba(255, 255, 255, .13); background: rgba(255, 255, 255, .04);
+  color: #C8D0E8; padding: 4px 9px; border-radius: 8px;
+  font-size: 10.5px; font-weight: 650; line-height: 1.5; cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.copy-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.copy-btn.copied { color: #9CF0BE; border-color: rgba(156, 240, 190, .35); }
+.code-card pre {
+  margin: 0; padding: 16px 18px 18px; overflow-x: auto;
+  color: var(--code-ink); font: 500 12.5px/1.72 var(--mono); tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.code-card pre::-webkit-scrollbar { height: 8px; }
+.code-card pre::-webkit-scrollbar-thumb { background: #343C58; border-radius: 8px; }
+pre code { padding: 0; background: none; color: inherit; font: inherit; white-space: pre; overflow-wrap: normal; }
+.tok-comment { color: #7E8BA8; font-style: italic; }
+.tok-string { color: #A8E8B9; }
+.tok-kw { color: #C9B9FF; }
+.tok-ann { color: #FFD27D; }
+.tok-type { color: #8ED7FF; }
+.tok-num { color: #FFB58A; }
+.code-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.code-stack .code-card { margin: 0; }
+
+/* Overview */
+.pipeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin: 22px 0 10px; }
+.pipe-step { position: relative; min-width: 0; padding: 15px 14px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2); }
+.pipe-step:not(:last-child)::after {
+  content: "→"; position: absolute; right: -18px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 22px; display: grid; place-items: center;
+  color: var(--brand); font-size: 14px; font-weight: 800; line-height: 1;
+}
+.pipe-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pipe-label { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+.pipe-num { color: var(--muted); font: 600 10px/1.4 var(--mono); opacity: .8; }
+.pipe-type { display: inline-block; margin: 9px 0 3px; color: var(--brand-strong); font: 700 13px/1.4 var(--mono); white-space: nowrap; }
+.pipe-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.rule { padding: 17px 15px 15px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2); }
+.rule-num { display: block; color: var(--brand); font: 700 10.5px/1.4 var(--mono); letter-spacing: .06em; }
+.rule strong { display: block; margin: 5px 0 3px; font-size: 14.5px; line-height: 1.5; }
+.rule p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+.hierarchy {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 11px 24px;
+  margin: 18px 0 6px; padding: 18px; border: 1px dashed var(--line); border-radius: 18px; background: var(--surface-2);
+}
+.hier-root { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.hier-node { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 700 12px/1.4 var(--mono); }
+.hier-node.brand { color: var(--brand-strong); background: var(--brand-soft); border-color: transparent; }
+.hier-node.amber { color: var(--map); background: var(--map-soft); border-color: transparent; }
+.hier-arrow { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+.hier-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.hier-card { padding: 10px 11px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.hier-card strong { display: block; font: 700 12px/1.4 var(--mono); margin-bottom: 2px; }
+.hier-card span { display: block; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.hier-card.list strong { color: var(--list); }
+.hier-card.set strong { color: var(--set); }
+.hier-card.muted strong { color: var(--muted); }
+.hier-map { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding-left: 24px; border-left: 1px dashed var(--line); }
+.hier-map-note { color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+
+/* Key points */
+.key-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
+.key-item { display: flex; gap: 11px; align-items: flex-start; padding: 15px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
+.key-index { width: 25px; height: 25px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--list-soft); color: var(--list); font: 800 10.5px/1 var(--mono); }
+.key-item strong { display: block; margin-bottom: 2px; font-size: 13.8px; line-height: 1.55; }
+.key-item p { margin: 0; color: var(--muted); font-size: 12.8px; line-height: 1.75; }
+
+/* Compare cards */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin: 18px 0 8px; }
+.compare-card { padding: 17px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
+.compare-card.good { background: linear-gradient(180deg, var(--set-soft), var(--surface-2) 92%); border-color: color-mix(in srgb, var(--set) 32%, var(--line)); }
+.compare-card.bad { border-color: color-mix(in srgb, var(--danger) 20%, var(--line)); }
+.compare-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.compare-head strong { font-size: 14px; line-height: 1.5; }
+.compare-metric { color: var(--muted); font: 800 25px/1.25 var(--mono); letter-spacing: -.03em; }
+.compare-card.good .compare-metric { color: var(--set); }
+.compare-card.bad .compare-metric { color: var(--danger); }
+.compare-card p { margin: 6px 0 0; color: var(--muted); font-size: 12.8px; line-height: 1.75; }
+
+/* Map grouping visual */
+.grouping { display: grid; grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1.15fr); gap: 10px; align-items: center; margin: 20px 0 10px; }
+.query-panel, .map-panel { min-width: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface-2); }
+.mini-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 13px; border-bottom: 1px solid var(--line); color: var(--muted); font: 600 10px/1.5 var(--mono); letter-spacing: .03em; }
+.mini-head span:last-child { opacity: .8; }
+.query-row { display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-bottom: 1px solid var(--line-soft); font: 500 11.5px/1.5 var(--mono); }
+.query-row:last-child { border-bottom: 0; }
+.query-id { width: 38px; flex: none; color: var(--map); font-weight: 700; }
+.query-reason { display: inline-flex; padding: 2px 7px; border-radius: 6px; color: var(--map); background: var(--map-soft); }
+.flow-arrow { text-align: center; color: var(--map); font-size: 11px; font-weight: 700; line-height: 1.5; }
+.arrow-symbol { display: block; margin-bottom: 4px; font: 500 22px/1 var(--mono); color: var(--map); }
+.group-row { padding: 10px 13px; border-bottom: 1px solid var(--line-soft); }
+.group-row:last-child { border-bottom: 0; }
+.group-key { margin-bottom: 6px; color: var(--map); font: 700 12px/1.5 var(--mono); }
+.group-key span { color: var(--muted); font-weight: 500; }
+.group-values { display: flex; flex-wrap: wrap; gap: 5px; }
+.group-values span { padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--body); font: 500 11px/1.6 var(--mono); }
+
+/* YAML board */
+.yaml-board { display: grid; grid-template-columns: minmax(0, 1fr) 78px minmax(0, 1fr); gap: 10px; align-items: center; margin: 20px 0 10px; }
+.yaml-file { min-width: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface-2); }
+.yaml-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 13px; border-bottom: 1px solid var(--line); color: var(--muted); font: 600 10px/1.5 var(--mono); }
+.yaml-lines { padding: 11px 12px; overflow-x: auto; font: 500 11.5px/1.9 var(--mono); }
+.yaml-line { display: flex; gap: 8px; white-space: nowrap; }
+.yaml-num { width: 14px; flex: none; text-align: right; color: var(--muted); opacity: .55; user-select: none; }
+.yaml-punct { color: var(--muted); }
+.yaml-key { color: var(--brand-strong); }
+.yaml-key.extra { color: var(--muted); }
+.yaml-val { color: var(--body); }
+.yaml-arrow { text-align: center; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.yaml-arrow strong { display: block; margin-bottom: 5px; color: var(--map); font: 700 10.5px/1.5 var(--mono); }
+.yaml-arrow .arrow-symbol { color: var(--map); }
+.yaml-file.out .yaml-head { color: var(--set); }
+
+/* Concepts */
+.concept { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 22px; align-items: center; padding: 20px 0; border-top: 1px solid var(--line-soft); }
+.concept:first-of-type { padding-top: 4px; border-top: 0; }
+.concept:last-of-type { padding-bottom: 0; }
+.concept h3 { margin: 0 0 6px; }
+.concept p { margin: 0; color: var(--body); font-size: 13.8px; line-height: 1.82; }
+.concept .code-card { margin: 0; }
+
+/* Table */
+.table-wrap { margin: 18px 0 8px; overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); -webkit-overflow-scrolling: touch; }
+.spec-table { width: 100%; min-width: 770px; border-collapse: collapse; text-align: left; font-size: 13px; line-height: 1.65; }
+.spec-table th { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.spec-table td { padding: 13px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--body); }
+.spec-table tr:last-child td { border-bottom: 0; }
+.spec-table tbody tr:hover { background: var(--surface-2); }
+.spec-table td:first-child { color: var(--ink); font-weight: 620; }
+.spec-table td:last-child { color: var(--muted); }
+.spec-table code { white-space: nowrap; font-size: 11.5px; }
+.mobile-hint { display: none; margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
+
+/* Pitfalls */
+.pitfalls { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
+.pitfall { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; transition: border-color .2s ease, background .2s ease; }
+.pitfall[open] { border-color: color-mix(in srgb, var(--brand) 34%, var(--line)); background: var(--surface-2); }
+.pitfall summary { display: flex; align-items: center; gap: 11px; padding: 14px 16px; list-style: none; cursor: pointer; user-select: none; color: var(--ink); font-size: 14px; font-weight: 700; line-height: 1.55; }
+.pitfall summary::-webkit-details-marker { display: none; }
+.pitfall .num { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--brand-soft); color: var(--brand); font: 800 10px/1 var(--mono); }
+.pitfall summary::after { content: "+"; margin-left: auto; color: var(--muted); font: 400 19px/1 var(--sans); transition: transform .2s ease; }
+.pitfall[open] summary::after { transform: rotate(45deg); }
+.pitfall-body { padding: 0 16px 15px 51px; color: var(--body); font-size: 13.5px; line-height: 1.82; }
+.pitfall-body p { margin: 0 0 8px; }
+.pitfall-body p:last-child { margin-bottom: 0; }
+
+/* Timeline */
+.timeline { display: flex; flex-direction: column; margin: 20px 0 8px; }
+.tl-step { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding-bottom: 22px; }
+.tl-step:last-child { padding-bottom: 0; }
+.tl-step:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 38px; bottom: 0; width: 1px; background: var(--line); }
+.tl-marker { position: relative; z-index: 1; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line)); background: var(--brand-soft); color: var(--brand-strong); font: 800 11px/1 var(--mono); }
+.tl-content { padding-top: 1px; min-width: 0; }
+.tl-content strong { display: block; margin-bottom: 2px; font-size: 14.5px; line-height: 1.55; }
+.tl-content p { margin: 0; color: var(--muted); font-size: 13.3px; line-height: 1.8; }
+.tl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.summary-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 20px; }
+.sum-chip { padding: 11px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); text-align: center; min-width: 0; }
+.sum-chip strong { display: block; margin-bottom: 2px; color: var(--brand-strong); font: 700 11.5px/1.5 var(--mono); }
+.sum-chip span { color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+/* Quiz */
+.quiz-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.quiz-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.score-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-strong); font-size: 11.5px; font-weight: 740; white-space: nowrap; }
+.quiz-list { display: flex; flex-direction: column; gap: 13px; margin-top: 14px; }
+.quiz { padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-2); }
+.quiz-q { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 12px; }
+.quiz-num { width: 27px; height: 27px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--brand-solid); color: #fff; font: 800 11px/1 var(--mono); }
+.quiz-q h3 { margin: 1px 0 0; color: var(--ink); font-size: 14.8px; font-weight: 700; line-height: 1.7; }
+.quiz-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.quiz-option {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 10px 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--body); text-align: left; font-size: 12.8px; line-height: 1.65; cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, color .18s ease;
+}
+.quiz-option:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
+.opt-key { width: 20px; height: 20px; flex: none; display: grid; place-items: center; margin-top: 1px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: 800 10px/1 var(--mono); }
+.quiz-option.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ink); }
+.quiz-option.correct .opt-key { border-color: var(--ok); background: var(--ok); color: #fff; }
+.quiz-option.wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--ink); }
+.quiz-option.wrong .opt-key { border-color: var(--danger); background: var(--danger); color: #fff; }
+.quiz-option:disabled { cursor: default; }
+.quiz-explain { margin-top: 11px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--body); font-size: 12.8px; line-height: 1.8; }
+.quiz-explain[hidden] { display: none; }
+.quiz-explain strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 12.8px; }
+.quiz-actions { display: flex; justify-content: flex-start; margin-top: 14px; }
+.btn-ghost { border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 12px; border-radius: 11px; font-size: 12px; font-weight: 680; cursor: pointer; transition: border-color .2s ease, color .2s ease; }
+.btn-ghost:hover { border-color: var(--brand); color: var(--brand); }
+
+/* Footer */
+.footer { padding: 5px 4px 0; text-align: center; color: var(--muted); font-size: 11.5px; line-height: 1.85; }
+.footer strong { color: var(--body); }
+.back-top { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; font-size: 12px; font-weight: 650; }
+
+@media (max-width: 1040px) {
+  .shell { display: block; max-width: 920px; padding: 20px 18px 48px; }
+  .toc-toggle { display: inline-flex; height: 36px; padding: 0 10px; }
+  .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 100;
+    width: min(86vw, 320px); padding: 20px 16px 26px; overflow-y: auto;
+    background: var(--surface); border-right: 1px solid var(--line);
+    box-shadow: 24px 0 60px rgba(0, 0, 0, .18);
+    transform: translateX(-104%); visibility: hidden;
+    transition: transform .28s cubic-bezier(.22, .75, .3, 1), visibility .28s;
+  }
+  .sidebar.open { transform: translateX(0); visibility: visible; }
+  .sidebar-inner { position: static; max-height: none; overflow: visible; padding: 0; }
+  .side-close { display: inline-flex; width: 34px; height: 34px; padding: 0; flex: none; }
+  .nav-overlay {
+    display: block; position: fixed; inset: 0; z-index: 90; background: var(--overlay);
+    opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s ease;
+  }
+  .nav-overlay.show { opacity: 1; visibility: visible; }
+  body.nav-open { overflow: hidden; }
+  .topbar { padding: 0 20px; }
+  .section { scroll-margin-top: 80px; }
+}
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; gap: 26px; padding: 34px 30px 30px; }
+  .hero-board { max-width: 430px; transform: none; }
+  .brand-copy small { display: none; }
+}
+@media (max-width: 900px) {
+  .pipeline { grid-template-columns: 1fr; gap: 20px; margin-top: 18px; }
+  .pipe-step:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -19px; transform: translateX(-50%); width: 20px; height: 16px; }
+  .pipe-type { font-size: 14px; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 78px; }
+  .topbar { height: 58px; padding: 0 14px; }
+  .shell { padding: 14px 13px 40px; }
+  .main { gap: 16px; }
+  .card { border-radius: 20px; }
+  .hero { padding: 28px 22px 26px; }
+  .hero-lead { font-size: 14.5px; }
+  .section { padding: 28px 22px 30px; scroll-margin-top: 72px; }
+  .lead { font-size: 14.8px; }
+  .key-grid, .compare, .rules { grid-template-columns: 1fr; }
+  .hierarchy { grid-template-columns: 1fr; padding: 15px; }
+  .hier-map { padding: 12px 0 0; border-left: 0; border-top: 1px dashed var(--line); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 9px; }
+  .grouping, .yaml-board { grid-template-columns: 1fr; gap: 8px; }
+  .flow-arrow .arrow-symbol, .yaml-arrow .arrow-symbol { transform: rotate(90deg); margin: 2px 0 4px; }
+  .concept { grid-template-columns: 1fr; gap: 14px; padding: 18px 0; }
+  .concept .code-card { min-width: 0; }
+  .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quiz-options { grid-template-columns: 1fr; }
+  .spec-table { min-width: 720px; }
+  .mobile-hint { display: block; }
+  .code-note { display: none; }
+  .code-card pre { padding: 14px 15px 16px; font-size: 12px; }
+  .code-card pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pitfall-body { padding-left: 16px; }
+  .footer { padding-bottom: 8px; }
+}
+@media (max-width: 560px) {
+  .brand-copy { display: none; }
+  .topbar-right { gap: 7px; }
+  .icon-btn { height: 36px; padding: 0 10px; font-size: 12px; }
+  .print-btn { display: none; }
+  .hero h1 { font-size: 31px; }
+  .hero-actions .btn { flex: 1 1 auto; }
+  .hero-meta { display: grid; grid-template-columns: repeat(2, max-content); }
+  .hero-board { padding: 13px 12px 12px; }
+  .type-row { grid-template-columns: 51px minmax(0, 1fr); gap: 9px; padding: 10px 9px; }
+  .type-body strong { font-size: 12px; }
+  .hier-branches { grid-template-columns: 1fr; }
+  .key-item { padding: 13px; }
+  .section h2 { font-size: 24px; }
+  .section h3 { font-size: 16.5px; }
+}
+@media print {
+  html { scroll-padding-top: 0; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .topbar, .sidebar, .nav-overlay, .progress, .skip-link, .copy-btn, .hero-actions, .quiz-actions { display: none !important; }
+  .shell { display: block; max-width: none; padding: 0; }
+  .main { gap: 14px; }
+  .card { box-shadow: none; }
+  .hero { padding: 20px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .section { padding: 22px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .code-card { break-inside: avoid; }
+  .code-card pre { white-space: pre-wrap; overflow: visible; }
+  .table-wrap { overflow: visible; }
+  .spec-table { min-width: 0; }
+  .quiz { break-inside: avoid; }
+  .mobile-hint { display: none; }
+  a { color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><div class="progress-bar" id="progressBar"></div></div>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button class="icon-btn toc-toggle" id="tocToggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="打开目录">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span>目录</span>
+    </button>
+    <a class="brand" href="#top" aria-label="SkillHub 学习讲义，回到顶部">
+      <span class="brand-mark" aria-hidden="true">SH</span>
+      <span class="brand-copy">
+        <strong>SkillHub 讲义</strong>
+        <small>把项目当教材</small>
+      </span>
+    </a>
+  </div>
+  <div class="topbar-right">
+    <button class="icon-btn print-btn" id="printBtn" type="button" aria-label="打印或导出为 PDF">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+      <span>打印 / PDF</span>
+    </button>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="切换到深色主题">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8Z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+      <span id="themeLabel">深色</span>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="章节目录">
+    <div class="sidebar-inner">
+      <div class="side-head">
+        <div>
+          <p class="side-kicker">CONTENTS</p>
+          <p class="side-title">本页目录</p>
+        </div>
+        <button class="icon-btn side-close" id="tocClose" type="button" aria-label="关闭目录">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <nav class="toc" aria-label="页面章节">
+        <a href="#overview"><span class="toc-num">00</span><span>先看全景</span></a>
+        <a href="#list"><span class="toc-num">01</span><span>List · 一页技能列表</span></a>
+        <a href="#set"><span class="toc-num">02</span><span>Set · 收藏状态集合</span></a>
+        <a href="#map"><span class="toc-num">03</span><span>Map · 举报原因分组</span></a>
+        <a href="#yaml"><span class="toc-num">04</span><span>LinkedHashMap · YAML 重写</span></a>
+        <a href="#stream"><span class="toc-num">05</span><span>Stream、Optional 与数组</span></a>
+        <a href="#choose"><span class="toc-num">06</span><span>选型速查</span></a>
+        <a href="#pitfalls"><span class="toc-num">07</span><span>避坑清单</span></a>
+        <a href="#walkthrough"><span class="toc-num">08</span><span>串联实战</span></a>
+        <a href="#quiz"><span class="toc-num">09</span><span>自测</span></a>
+      </nav>
+      <div class="side-card">
+        <strong>读法建议</strong>
+        <p>先看 §0 的业务全景，再按 <code>List</code> → <code>Set</code> → <code>Map</code> 读代码；最后用速查表和自测复盘。</p>
+      </div>
+    </div>
+  </aside>
+  <div class="nav-overlay" id="navOverlay" aria-hidden="true"></div>
+
+  <main class="main" id="main">
+    <section class="card hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="hero-kicker">JAVA COLLECTIONS · 项目实战讲义</div>
+        <h1 id="hero-title">用 SkillHub 读懂<br><em>Java 集合框架</em></h1>
+        <p class="hero-lead">从发现页的分页列表、收藏判断，到管理端的举报分组和技能文件的 YAML 解析——不背孤立 API，在真实业务里理解 <strong>List、Set、Map</strong> 该什么时候用。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#overview">开始学习 <span aria-hidden="true">↓</span></a>
+          <a class="btn btn-secondary" href="#quiz">直接自测 <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="hero-meta" aria-label="讲义信息">
+          <span class="meta-pill">Java 17</span>
+          <span class="meta-pill">Spring Boot 3.2.5</span>
+          <span class="meta-pill">JdbcTemplate + MySQL</span>
+          <span class="meta-pill">约 15 分钟</span>
+        </div>
+      </div>
+      <div class="hero-board" aria-label="三种集合在项目中的角色">
+        <div class="board-head">
+          <span class="board-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>collections / quick-reference</span>
+        </div>
+        <div class="type-row">
+          <span class="type-tag list">List</span>
+          <div class="type-body"><strong>有序 · 可重复 · 按位置访问</strong><span>→ 发现页的一页技能记录</span></div>
+        </div>
+        <div class="type-row">
+          <span class="type-tag set">Set</span>
+          <div class="type-body"><strong>不重复 · 快速判断是否存在</strong><span>→ 当前用户收藏了哪些技能</span></div>
+        </div>
+        <div class="type-row">
+          <span class="type-tag map">Map</span>
+          <div class="type-body"><strong>键 → 值 · 一对一 / 一对多分组</strong><span>→ 按技能 ID 汇总举报原因</span></div>
+        </div>
+        <div class="board-foot">skillhub / repo / service / web</div>
+      </div>
+    </section>
+
+    <section class="card section" id="overview" aria-labelledby="overview-title">
+      <div class="section-head">
+        <span class="eyebrow">00 · OVERVIEW</span>
+        <h2 id="overview-title">先看全景：一次请求里的集合流水线</h2>
+        <p class="lead">SkillHub 是一个技能共享平台，后端用 Java 17 + Spring Boot 3.2.5 + JdbcTemplate/MySQL。集合主要出现在“从数据库查出来之后、返回给客户端之前”：把技能行装配成分页卡片、批量标记收藏、把举报原因按技能分组、解析并重写 Markdown 头部的 YAML。</p>
+      </div>
+
+      <div class="pipeline" aria-label="一次发现页请求的集合流水线">
+        <div class="pipe-step">
+          <div class="pipe-top"><span class="pipe-label">DB QUERY</span><span class="pipe-num">01</span></div>
+          <code class="pipe-type">List&lt;Row&gt;</code>
+          <p class="pipe-desc">SQL 条件、排序、<code>LIMIT / OFFSET</code> 在数据库完成，返回当前页技能行。</p>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-top"><span class="pipe-label">MEMBERSHIP</span><span class="pipe-num">02</span></div>
+          <code class="pipe-type">Set&lt;Long&gt;</code>
+          <p class="pipe-desc">一次批量查出收藏 ID，放进 <code>HashSet</code>，逐条判断是否存在。</p>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-top"><span class="pipe-label">TRANSFORM</span><span class="pipe-num">03</span></div>
+          <code class="pipe-type">List&lt;SkillSummary&gt;</code>
+          <p class="pipe-desc"><code>stream().map(...).toList()</code> 把行对象转换为响应 DTO。</p>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-top"><span class="pipe-label">RESPONSE</span><span class="pipe-num">04</span></div>
+          <code class="pipe-type">PageDto&lt;T&gt;</code>
+          <p class="pipe-desc">列表加上 <code>total</code>、分页参数和 <code>hasMore</code>，返回给客户端。</p>
+        </div>
+      </div>
+
+      <h3>选型先问三个问题</h3>
+      <div class="rules">
+        <div class="rule">
+          <span class="rule-num">QUESTION 01</span>
+          <strong>需要按 key 找 value 吗？</strong>
+          <p>是 → <code>Map</code>。例如“技能 ID → 该技能的举报原因列表”。</p>
+        </div>
+        <div class="rule">
+          <span class="rule-num">QUESTION 02</span>
+          <strong>只关心不重复、是否存在？</strong>
+          <p>是 → <code>Set</code>。例如“当前技能在不在我的收藏里”。</p>
+        </div>
+        <div class="rule">
+          <span class="rule-num">QUESTION 03</span>
+          <strong>需要顺序、重复或下标？</strong>
+          <p>是 → <code>List</code>。例如按时间排序的一页技能列表。</p>
+        </div>
+      </div>
+
+      <h3>Java 集合接口关系（节选）</h3>
+      <div class="hierarchy" aria-label="Java 集合接口关系简图">
+        <div>
+          <div class="hier-root">
+            <span class="hier-node">Iterable</span>
+            <span class="hier-arrow">→</span>
+            <span class="hier-node brand">Collection</span>
+          </div>
+          <div class="hier-branches" style="margin-top: 10px;">
+            <div class="hier-card list"><strong>List</strong><span>有序、可重复</span></div>
+            <div class="hier-card set"><strong>Set</strong><span>不重复、成员判断</span></div>
+            <div class="hier-card muted"><strong>Queue / Deque</strong><span>队列，本项目未直接用</span></div>
+          </div>
+        </div>
+        <div class="hier-map">
+          <span class="hier-node amber">Map&lt;K, V&gt;</span>
+          <span class="hier-map-note">键值映射，独立于 Collection 体系</span>
+        </div>
+      </div>
+
+      <div class="callout">
+        <span class="callout-icon" aria-hidden="true">i</span>
+        <div>
+          <span class="callout-title">项目里的统一风格：面向接口编程</span>
+          <p>变量和返回值多声明为 <code>List</code>、<code>Set</code>、<code>Map</code> 或 <code>Collection</code>，真正创建对象时才选 <code>ArrayList</code>、<code>HashSet</code>、<code>LinkedHashMap</code>。方法参数写成 <code>Collection&lt;Long&gt;</code> 时，传 <code>List</code> 或 <code>Set</code> 都可以。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="list" aria-labelledby="list-title">
+      <div class="section-head">
+        <span class="eyebrow">01 · LIST</span>
+        <h2 id="list-title">有序、可重复：发现页的一页技能列表</h2>
+        <p class="lead">产品要求发现页展示有顺序、支持分页的技能卡片流，管理端审核列表也按提交时间先后排列。这些“有顺序的多条记录”落实到代码里就是 <code>List</code>。</p>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-icon" aria-hidden="true">需</span>
+        <div>
+          <span class="callout-title">业务需求</span>
+          <p>发现页需要分页加载并保持排序，游客和登录用户的搜索范围还不同。“只取当前页”和“顺序固定”这两件事，由 SQL 和 <code>List</code> 一起完成。</p>
+        </div>
+      </div>
+
+      <div class="section-head" style="margin-bottom: 6px;"></div>
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/repo/Skills.java">backend/src/main/java/com/skillhub/repo/Skills.java</span></div>
+          <div class="code-tools"><span class="code-note">L62–86 · 节选</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">List&lt;Object&gt; args = new ArrayList&lt;&gt;();
+if (q != null &amp;&amp; !q.isBlank()) {
+    String like = "%" + escapeLike(q.trim()) + "%";
+    where.append(" AND (s.name LIKE ? OR s.description LIKE ?");
+    args.add(like);
+    args.add(like);
+    if (searchContent) {
+        where.append(" OR s.content_md LIKE ?");
+        args.add(like);
+    }
+    where.append(")");
+}
+
+Long total = jdbc.queryForObject(
+        "SELECT COUNT(*) FROM skills s" + where, Long.class, args.toArray());
+
+List&lt;Object&gt; pageArgs = new ArrayList&lt;&gt;(args);
+pageArgs.add(limit);
+pageArgs.add(offset);
+List&lt;Row&gt; items = jdbc.query(
+        SELECT + where + order + " LIMIT ? OFFSET ?", MAPPER, pageArgs.toArray());
+
+return new Page(items, total == null ? 0 : total);</code></pre>
+      </div>
+
+      <div class="key-grid">
+        <div class="key-item">
+          <span class="key-index">01</span>
+          <div><strong><code>ArrayList</code> 用来动态收集参数</strong><p>SQL 中 <code>?</code> 的个数不固定：游客只搜名称和描述，登录用户还可以搜正文。<code>args</code> 按需追加。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index">02</span>
+          <div><strong><code>List</code> 的顺序就是参数绑定顺序</strong><p><code>args</code> 中元素的顺序必须与 SQL 中 <code>?</code> 的顺序一一对应，否则参数会错位。这属于语义顺序，不只是展示顺序。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index">03</span>
+          <div><strong>为什么还要复制一份 <code>pageArgs</code></strong><p>总数查询只需 <code>WHERE</code> 里的参数，分页查询还要追加 <code>limit</code> 和 <code>offset</code>。复制让两次查询的参数分开，避免后续维护时把分页参数误带给总数查询。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index">04</span>
+          <div><strong>分页在数据库完成</strong><p><code>jdbc.query</code> 返回的就是 <code>List&lt;Row&gt;</code>，顺序由 SQL 的 <code>ORDER BY</code> 决定。不要先把全表读进内存再用 <code>subList</code> 当分页。</p></div>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <span class="callout-icon" aria-hidden="true">✓</span>
+        <div>
+          <span class="callout-title">不是立刻会错的细节，但值得了解</span>
+          <p>当前代码里 <code>COUNT(*)</code> 已经先执行完了，所以即使不复制 <code>args</code> 也不会马上出错；<code>new ArrayList&lt;&gt;(args)</code> 是浅拷贝，复制的是元素引用，因为这里的参数都是不可变对象，所以安全。复制的意义主要是隔离两次查询的参数、提升可维护性。</p>
+        </div>
+      </div>
+
+      <h3>从行对象到响应 DTO</h3>
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/service/SkillService.java">backend/src/main/java/com/skillhub/service/SkillService.java</span></div>
+          <div class="code-tools"><span class="code-note">L52–56 · 节选</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">Set&lt;Long&gt; favorites = favoritedIds(viewer, result.items());
+List&lt;Dtos.SkillSummary&gt; items = result.items().stream()
+        .map(row -&gt; assembler.summary(row, favorites.contains(row.id())))
+        .toList();
+return PageDto.of(items, result.total(), paging.page(), paging.pageSize(), paging.offset());</code></pre>
+      </div>
+
+      <div class="callout danger">
+        <span class="callout-icon" aria-hidden="true">!</span>
+        <div>
+          <span class="callout-title">Java 16+ 的 <code>Stream.toList()</code> 返回不可变 List</span>
+          <p>这里返回给响应层只读使用，所以很合适。如果后续还要 <code>items.add(...)</code>，会抛 <code>UnsupportedOperationException</code>，需要先自己再 <code>new ArrayList&lt;&gt;(items)</code>。</p>
+        </div>
+      </div>
+
+      <p><code>PageDto</code> 用 <code>items</code>、<code>total</code>、<code>offset</code> 算出 <code>hasMore</code>，客户端靠它判断是否继续加载下一页。这里的 <code>items</code> 是当前页快照，列表顺序与数据库排序一致。</p>
+    </section>
+
+    <section class="card section" id="set" aria-labelledby="set-title">
+      <div class="section-head">
+        <span class="eyebrow">02 · SET</span>
+        <h2 id="set-title">不重复、查得快：当前用户的收藏集合</h2>
+        <p class="lead">“我收藏的”列表和首页卡片都需要知道某个技能是否被当前用户收藏。对每个技能来说，“已收藏 / 未收藏”是一个<strong>是否存在</strong>的问题，不需要重复记录，因此用 <code>Set&lt;Long&gt;</code>。</p>
+      </div>
+
+      <div class="compare" aria-label="收藏状态查询的两种做法对比">
+        <div class="compare-card bad">
+          <div class="compare-head"><strong>每张卡片单独查询</strong><span class="tag">不推荐</span></div>
+          <div class="compare-metric">20 次</div>
+          <p>一页 20 个技能就执行 20 次 <code>SELECT COUNT(*)</code> 这样的查询，数据库往返次数随页面大小线性增长。</p>
+        </div>
+        <div class="compare-card good">
+          <div class="compare-head"><strong>项目里的做法</strong><span class="tag set">批量 + Set</span></div>
+          <div class="compare-metric">1 + 20</div>
+          <p>1 次批量 <code>IN</code> 查询拿到当前页的收藏 ID，再在 <code>HashSet</code> 里做 20 次 <code>contains</code>，平均 O(1) / 次。</p>
+        </div>
+      </div>
+
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/repo/Skills.java">backend/src/main/java/com/skillhub/repo/Skills.java</span></div>
+          <div class="code-tools"><span class="code-note">L187–199 · 节选</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">public Set&lt;Long&gt; favoritedIds(long userId, Collection&lt;Long&gt; skillIds) {
+    if (userId &lt;= 0 || skillIds.isEmpty()) {
+        return Set.of();
+    }
+    String placeholders = String.join(",", Collections.nCopies(skillIds.size(), "?"));
+    List&lt;Object&gt; args = new ArrayList&lt;&gt;();
+    args.add(userId);
+    args.addAll(skillIds);
+    List&lt;Long&gt; ids = jdbc.query(
+            "SELECT skill_id FROM favorites WHERE user_id = ? AND skill_id IN (" + placeholders + ")",
+            (rs, i) -&gt; rs.getLong(1), args.toArray());
+    return new HashSet&lt;&gt;(ids);
+}</code></pre>
+      </div>
+
+      <div class="key-grid">
+        <div class="key-item">
+          <span class="key-index" style="background: var(--set-soft); color: var(--set);">01</span>
+          <div><strong>参数用 <code>Collection&lt;Long&gt;</code></strong><p>调用方无论传 <code>List&lt;Long&gt;</code> 还是 <code>Set&lt;Long&gt;</code> 都能接收；方法只依赖“能遍历、能取元素数量”的抽象。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--set-soft); color: var(--set);">02</span>
+          <div><strong>空集合提前返回</strong><p>游客访问时没有用户 ID，或者当前页为空，直接返回 <code>Set.of()</code>。这样避免无意义查询，也避免生成 <code>IN ()</code> 这样的 SQL；调用方仍可照常 <code>contains</code>，不用先判 <code>null</code>。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--set-soft); color: var(--set);">03</span>
+          <div><strong><code>Collections.nCopies</code> 生成占位符</strong><p><code>Collections</code> 是工具类，<code>Collections.nCopies(n, "?")</code> 生成 n 个问号，<code>String.join</code> 拼成 <code>?,?,?</code>。技能 ID 的值仍通过参数绑定传入，不是拼 SQL 字符串。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--set-soft); color: var(--set);">04</span>
+          <div><strong>最后转成 <code>HashSet&lt;Long&gt;</code></strong><p><code>HashSet</code> 会去重，<code>contains</code> 平均 O(1)；<code>long</code> 进入泛型集合时自动装箱成 <code>Long</code>。</p></div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <span class="callout-icon" aria-hidden="true">i</span>
+        <div>
+          <span class="callout-title">调用方：把集合当作“只读成员表”</span>
+          <p>在 <code>SkillService.list(...)</code> 中，先执行 <code>Set&lt;Long&gt; favorites = favoritedIds(viewer, result.items());</code>，组装每条卡片时用 <code>favorites.contains(row.id())</code> 得到收藏标记。项目代码只读取它，不遍历，所以不关心 <code>HashSet</code> 的迭代顺序。</p>
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <span class="callout-icon" aria-hidden="true">→</span>
+        <div>
+          <span class="callout-title">需要兼顾顺序或排序时怎么办？</span>
+          <p><code>HashSet</code> 不保证迭代顺序。若既要去重又要保留插入顺序，用 <code>LinkedHashSet</code>；若要按元素的自然顺序或比较器排序，用 <code>TreeSet</code>。本项目这里只做成员判断，所以 <code>HashSet</code> 已经足够。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="map" aria-labelledby="map-title">
+      <div class="section-head">
+        <span class="eyebrow">03 · MAP</span>
+        <h2 id="map-title">键值分组：管理端按技能汇总举报原因</h2>
+        <p class="lead">产品要求管理端的举报列表“按技能聚合展示，不是流水账”：一行一个技能，显示被举报次数和举报原因。SQL 的 <code>GROUP BY</code> 完成主分组，每行的举报原因则在 Java 里批量补齐。</p>
+      </div>
+
+      <div class="grouping" aria-label="举报原因从查询行到 Map 的分组过程">
+        <div class="query-panel">
+          <div class="mini-head"><span>批量查询的原始行</span><span>skill_id / reason</span></div>
+          <div class="query-row"><span class="query-id">101</span><span class="query-reason">fraud</span></div>
+          <div class="query-row"><span class="query-id">101</span><span class="query-reason">fraud</span></div>
+          <div class="query-row"><span class="query-id">101</span><span class="query-reason">other</span></div>
+          <div class="query-row"><span class="query-id">205</span><span class="query-reason">copyright</span></div>
+        </div>
+        <div class="flow-arrow" aria-hidden="true"><span class="arrow-symbol">→</span>computeIfAbsent<br>+ add</div>
+        <div class="map-panel">
+          <div class="mini-head"><span>按 skillId 分组后的 Map</span><span>Map&lt;Long, List&lt;String&gt;&gt;</span></div>
+          <div class="group-row">
+            <div class="group-key">101 <span>→</span></div>
+            <div class="group-values"><span>fraud</span><span>fraud</span><span>other</span></div>
+          </div>
+          <div class="group-row">
+            <div class="group-key">205 <span>→</span></div>
+            <div class="group-values"><span>copyright</span></div>
+          </div>
+        </div>
+      </div>
+      <p style="color: var(--muted); font-size: 13px;">注意：同一个技能、同一种原因出现两次，在当前实现里会在原因列表中保留两次。这是数据结构语义，不是 bug。</p>
+
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/repo/Reports.java">backend/src/main/java/com/skillhub/repo/Reports.java</span></div>
+          <div class="code-tools"><span class="code-note">L121–136</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">public Map&lt;Long, List&lt;String&gt;&gt; pendingReasons(Collection&lt;Long&gt; skillIds) {
+    if (skillIds.isEmpty()) {
+        return Map.of();
+    }
+    String placeholders = String.join(",", Collections.nCopies(skillIds.size(), "?"));
+    List&lt;Object&gt; args = new ArrayList&lt;&gt;(skillIds);
+    List&lt;Map&lt;String, Object&gt;&gt; rows = jdbc.queryForList(
+            "SELECT skill_id, reason FROM reports WHERE status = 'pending' AND skill_id IN (" + placeholders + ")",
+            args.toArray());
+    Map&lt;Long, List&lt;String&gt;&gt; result = new LinkedHashMap&lt;&gt;();
+    for (Map&lt;String, Object&gt; row : rows) {
+        long skillId = ((Number) row.get("skill_id")).longValue();
+        result.computeIfAbsent(skillId, k -&gt; new ArrayList&lt;&gt;()).add((String) row.get("reason"));
+    }
+    return result;
+}</code></pre>
+      </div>
+
+      <h3><code>Map&lt;Long, List&lt;String&gt;&gt;</code>：一对多分组</h3>
+      <p>这里的业务含义是“技能 ID → 该技能待处理举报的原因列表”：<code>Map</code> 负责按技能 ID 找到对应原因列表，内层 <code>List</code> 负责保存多条原因。这种结构常叫“一对多分组”。</p>
+
+      <div class="callout tip">
+        <span class="callout-icon" aria-hidden="true">✓</span>
+        <div>
+          <span class="callout-title"><code>computeIfAbsent</code> 的三个动作</span>
+          <p>key 不存在：先用 <code>k -&gt; new ArrayList&lt;&gt;()</code> 创建空列表放进 Map，并返回这个列表；key 已存在：直接返回已有列表；最后统一 <code>.add(reason)</code>。这样同一技能的每条原因都进入同一个列表。</p>
+        </div>
+      </div>
+      <div class="callout danger">
+        <span class="callout-icon" aria-hidden="true">!</span>
+        <div>
+          <span class="callout-title">不要写成每次 <code>put</code> 一个新列表</span>
+          <p><code>result.put(skillId, new ArrayList&lt;&gt;()).add(reason);</code> 每次遇到相同 <code>skillId</code> 都会覆盖之前收集的列表，最后只剩一条原因。这是集合使用里最常见的一类逻辑错误。</p>
+        </div>
+      </div>
+
+      <h3>调用方：用 <code>getOrDefault</code> 消除 null</h3>
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/service/AdminService.java">backend/src/main/java/com/skillhub/service/AdminService.java</span></div>
+          <div class="code-tools"><span class="code-note">L127–134 · 节选</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">List&lt;Long&gt; ids = new ArrayList&lt;&gt;();
+for (Reports.GroupRow row : result.items()) {
+    ids.add(row.skillId());
+}
+Map&lt;Long, List&lt;String&gt;&gt; reasons = reports.pendingReasons(ids);
+
+List&lt;Dtos.ReportGroup&gt; items = result.items().stream()
+        .map(row -&gt; assembler.reportGroup(
+                row, reasons.getOrDefault(row.skillId(), List.of())))
+        .toList();</code></pre>
+      </div>
+      <p><code>getOrDefault(key, List.of())</code> 表示：Map 里没有这个技能的原因时，返回空列表而不是 <code>null</code>。下游就少了一层判空，而且 <code>List.of()</code> 返回的是不可变空列表。</p>
+
+      <h3>为什么用 <code>LinkedHashMap</code>？</h3>
+      <div class="table-wrap">
+        <table class="spec-table" style="min-width: 540px;">
+          <thead><tr><th>实现</th><th>顺序特点</th><th>适合的场景</th></tr></thead>
+          <tbody>
+            <tr><td><code>HashMap</code></td><td>不保证迭代顺序</td><td>只按键取值，不关心遍历顺序</td></tr>
+            <tr><td><code>LinkedHashMap</code></td><td>保留 key 的插入顺序</td><td>这里按查询结果顺序分组，顺序可预测，调试和日志更友好</td></tr>
+            <tr><td><code>TreeMap</code></td><td>按 key 排序</td><td>需要按键有序遍历，本项目没有使用</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-icon" aria-hidden="true">!</span>
+        <div>
+          <span class="callout-title">去重与否是业务语义，不只是性能问题</span>
+          <p>同一种原因可能被多个用户举报，当前实现会在列表里保留多个 <code>"fraud"</code>。如果产品真正要的是“去重后的原因标签”，应把内层结构改成 <code>LinkedHashSet&lt;String&gt;</code>，或者在输出前做 <code>distinct</code>。先明确要的是“举报记录原因”还是“不重复的原因种类”。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="yaml" aria-labelledby="yaml-title">
+      <div class="section-head">
+        <span class="eyebrow">04 · LINKEDHASHMAP</span>
+        <h2 id="yaml-title">有序映射：解析并重写 Markdown 的 YAML 头部</h2>
+        <p class="lead">技能的 Markdown 文件开头可以有 YAML frontmatter。产品要求解析并校验这些元信息；保存时重新生成文件，<strong>三个必填字段放在最前面，其他字段原样保留</strong>。字段顺序影响文件可读性和版本对比。</p>
+      </div>
+
+      <div class="yaml-board" aria-label="YAML frontmatter 归一化前后对比">
+        <div class="yaml-file">
+          <div class="yaml-head"><span>解析前 · 用户原始顺序</span><span>frontmatter</span></div>
+          <div class="yaml-lines">
+            <div class="yaml-line"><span class="yaml-num">1</span><span class="yaml-punct">---</span></div>
+            <div class="yaml-line"><span class="yaml-num">2</span><span><span class="yaml-key">author</span><span class="yaml-punct">: </span><span class="yaml-val">小林</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">3</span><span><span class="yaml-key">version</span><span class="yaml-punct">: </span><span class="yaml-val">1.0.0</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">4</span><span><span class="yaml-key">description</span><span class="yaml-punct">: </span><span class="yaml-val">把零散记录整理成周报</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">5</span><span><span class="yaml-key">name</span><span class="yaml-punct">: </span><span class="yaml-val">周报生成器</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">6</span><span><span class="yaml-key">tags</span><span class="yaml-punct">: </span><span class="yaml-val">周报, 总结</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">7</span><span class="yaml-punct">---</span></div>
+          </div>
+        </div>
+        <div class="yaml-arrow" aria-hidden="true"><strong>render()</strong><span class="arrow-symbol">→</span>归一化</div>
+        <div class="yaml-file out">
+          <div class="yaml-head"><span>保存后 · 必填置顶，其余保序</span><span>normalized</span></div>
+          <div class="yaml-lines">
+            <div class="yaml-line"><span class="yaml-num">1</span><span class="yaml-punct">---</span></div>
+            <div class="yaml-line"><span class="yaml-num">2</span><span><span class="yaml-key">name</span><span class="yaml-punct">: </span><span class="yaml-val">周报生成器</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">3</span><span><span class="yaml-key">description</span><span class="yaml-punct">: </span><span class="yaml-val">把零散记录整理成周报</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">4</span><span><span class="yaml-key">version</span><span class="yaml-punct">: </span><span class="yaml-val">1.0.0</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">5</span><span><span class="yaml-key extra">author</span><span class="yaml-punct">: </span><span class="yaml-val">小林</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">6</span><span><span class="yaml-key extra">tags</span><span class="yaml-punct">: </span><span class="yaml-val">周报, 总结</span></span></div>
+            <div class="yaml-line"><span class="yaml-num">7</span><span class="yaml-punct">---</span></div>
+          </div>
+        </div>
+      </div>
+
+      <h3>解析：统一 key 类型，并按遍历顺序放进 <code>LinkedHashMap</code></h3>
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/skill/SkillFile.java">backend/src/main/java/com/skillhub/skill/SkillFile.java</span></div>
+          <div class="code-tools"><span class="code-note">L84–88 · parse()</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">Map&lt;String, Object&gt; meta = new LinkedHashMap&lt;&gt;();
+for (Map.Entry&lt;?, ?&gt; entry : raw.entrySet()) {
+    meta.put(String.valueOf(entry.getKey()), entry.getValue());
+}
+return new Parsed(meta, body);</code></pre>
+      </div>
+      <p>解析器返回原始的 <code>Map&lt;?, ?&gt;</code>，代码用 <code>entrySet()</code> 遍历键值对，把 key 统一转成字符串，再按遍历顺序放进 <code>LinkedHashMap</code>。YAML 的 key 可能是数字等其他类型，归一化后业务代码就可以统一用 <code>String</code> 取字段。</p>
+
+      <h3>重写：必填字段先放，再按原顺序复制额外字段</h3>
+      <div class="code-card">
+        <div class="code-head">
+          <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/skill/SkillFile.java">backend/src/main/java/com/skillhub/skill/SkillFile.java</span></div>
+          <div class="code-tools"><span class="code-note">L129–144 · render()</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+        </div>
+<pre><code class="language-java">Map&lt;String, Object&gt; normalized = new LinkedHashMap&lt;&gt;();
+normalized.put("name", validated.name());
+normalized.put("description", validated.description());
+normalized.put("version", validated.version());
+
+for (Map.Entry&lt;String, Object&gt; entry : validated.meta().entrySet()) {
+    if (!REQUIRED_FIELDS.contains(entry.getKey())) {
+        normalized.put(entry.getKey(), entry.getValue());
+    }
+}
+String head = yaml().dump(normalized);</code></pre>
+      </div>
+
+      <div class="key-grid">
+        <div class="key-item">
+          <span class="key-index" style="background: var(--map-soft); color: var(--map);">01</span>
+          <div><strong>稳定顺序：<code>LinkedHashMap</code></strong><p>先放入 <code>name</code>、<code>description</code>、<code>version</code>，再复制额外字段，<code>author</code>、<code>tags</code> 等保持原来的相对顺序。换成 <code>HashMap</code> 后顺序不再保证，每次保存的文件 diff 可能变化；<code>TreeMap</code> 则会按 key 字母序排，不符合“必填置顶”的需求。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--map-soft); color: var(--map);">02</span>
+          <div><strong>固定且不可变的常量：<code>List.of</code></strong><p><code>public static final List&lt;String&gt; REQUIRED_FIELDS = List.of("name", "description", "version");</code> 既是全局常量，不应在运行时被修改；校验缺失字段时错误提示的顺序也固定。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--map-soft); color: var(--map);">03</span>
+          <div><strong>下钻补充：<code>Map.of</code></strong><p>项目在版本冲突的错误详情里用 <code>Map.of("currentVersion", row.version())</code>。它简洁、不可修改、key / value 不允许 <code>null</code>，但不保证迭代顺序，适合这种小型的固定错误上下文。</p></div>
+        </div>
+        <div class="key-item">
+          <span class="key-index" style="background: var(--map-soft); color: var(--map);">04</span>
+          <div><strong>同一种思路：<code>MetaController</code> 的枚举字典</strong><p>外层用 <code>LinkedHashMap</code> 保证各字典分组顺序稳定；每个分组的 <code>values</code> 用 <code>List.of(...)</code>，因为下拉框顺序有意义，返回的是不可变列表。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="stream" aria-labelledby="stream-title">
+      <div class="section-head">
+        <span class="eyebrow">05 · 配合用法</span>
+        <h2 id="stream-title">Stream、Optional 与数组：集合之外的三个好搭档</h2>
+        <p class="lead">集合负责“存”，Stream 负责“转换”，Optional 负责表达“单条结果可能不存在”。它们解决不同问题，不要混在一起用。</p>
+      </div>
+
+      <div class="concept">
+        <div>
+          <h3>Stream：行对象 → 响应对象</h3>
+          <p><code>stream()</code> 把 <code>List</code> 转成流，本身不会修改原列表；<code>map(...)</code> 把每个 <code>Skills.Row</code> 转成 <code>Dtos.SkillSummary</code>，是元素类型转换，不是 <code>Map</code> 集合；<code>toList()</code> 是终止操作，返回不可变列表，并保留顺序流的遍历顺序。</p>
+        </div>
+        <div class="code-card">
+          <div class="code-head">
+            <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span>SkillService.java · stream 转换示意</span></div>
+            <div class="code-tools"><button class="copy-btn" type="button" data-copy>复制</button></div>
+          </div>
+<pre><code class="language-java">List&lt;Dtos.SkillSummary&gt; items = result.items().stream()
+        .map(row -&gt; assembler.summary(row, favorites.contains(row.id())))
+        .toList();</code></pre>
+        </div>
+      </div>
+
+      <div class="concept">
+        <div>
+          <h3>Optional：不是集合，是“可能缺失的单值”</h3>
+          <p>仓库层查询单条数据时，把 <code>List</code> 的“找到第一条”转成 <code>Optional</code>。有数据就是包含第一行的 <code>Optional</code>，为空就是 <code>Optional.empty()</code>。业务层用 <code>orElseThrow</code> 转成异常，或用 <code>map(...).orElse(false)</code> 转成布尔值。</p>
+          <p style="margin-top: 8px; color: var(--muted); font-size: 12.8px;">多条记录用 <code>List</code>，可能缺失的单条记录用 <code>Optional</code>，不要互相替代。</p>
+        </div>
+        <div class="code-stack">
+          <div class="code-card">
+            <div class="code-head">
+              <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/repo/Users.java">backend/src/main/java/com/skillhub/repo/Users.java</span></div>
+              <div class="code-tools"><span class="code-note">L84–87</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+            </div>
+<pre><code class="language-java">public Optional&lt;Row&gt; findById(long id) {
+    List&lt;Row&gt; rows = jdbc.query(SELECT + " WHERE id = ?", MAPPER, id);
+    return rows.stream().findFirst();
+}</code></pre>
+          </div>
+          <div class="code-card">
+            <div class="code-head">
+              <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/service/SkillService.java">backend/src/main/java/com/skillhub/service/SkillService.java</span></div>
+              <div class="code-tools"><span class="code-note">L241–244</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+            </div>
+<pre><code class="language-java">public Skills.Row mustFind(long id) {
+    return skills.findById(id)
+            .orElseThrow(() -&gt; ApiException.notFound("SKILL_NOT_FOUND", "技能不存在"));
+}</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="concept">
+        <div>
+          <h3>数组 ↔ 集合：按目标 API 选择输出形态</h3>
+          <p>CORS 配置会把逗号分隔的字符串拆成数组，再用 <code>Arrays.stream</code> 变成流，<code>trim</code> 去空格、<code>filter</code> 去掉空项，最后用 <code>toArray(String[]::new)</code> 转回数组。目标 API 需要 <code>String[]</code>，所以用 <code>toArray</code> 而不是 <code>toList</code>。</p>
+        </div>
+        <div class="code-card">
+          <div class="code-head">
+            <div class="code-file"><span class="file-dot" aria-hidden="true"></span><span title="backend/src/main/java/com/skillhub/config/WebConfig.java">backend/src/main/java/com/skillhub/config/WebConfig.java</span></div>
+            <div class="code-tools"><span class="code-note">L62–65</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+          </div>
+<pre><code class="language-java">Arrays.stream(configured.split(","))
+        .map(String::trim)
+        .filter(s -&gt; !s.isEmpty())
+        .toArray(String[]::new)</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="choose" aria-labelledby="choose-title">
+      <div class="section-head">
+        <span class="eyebrow">06 · CHEAT SHEET</span>
+        <h2 id="choose-title">从业务需求到集合类型：选型速查</h2>
+        <p class="lead">先按业务语义选接口，再考虑实现细节。不用为了“用全集合类”硬套，需求没出现的类型可以先不引入。</p>
+      </div>
+
+      <p class="mobile-hint">表格可左右滑动查看完整内容 →</p>
+      <div class="table-wrap" role="region" aria-label="Java 集合选型速查表" tabindex="0">
+        <table class="spec-table">
+          <thead>
+            <tr><th>业务需求</th><th>项目选型</th><th>代码位置 / 方法</th><th>原因</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>分页列表、审核列表有先后顺序</td><td><code>List&lt;Row&gt;</code></td><td><code>Skills.searchPublished</code></td><td>保留多条记录及 SQL 返回顺序</td></tr>
+            <tr><td>动态累加 SQL 参数</td><td><code>ArrayList&lt;Object&gt;</code></td><td><code>Skills.searchPublished</code></td><td>参数个数不固定，需要追加</td></tr>
+            <tr><td>判断某个技能是否被收藏</td><td><code>Set&lt;Long&gt;</code> / <code>HashSet</code></td><td><code>Skills.favoritedIds</code></td><td>去重、快速 <code>contains</code></td></tr>
+            <tr><td>按技能分组收集多条原因</td><td><code>Map&lt;Long, List&lt;String&gt;&gt;</code></td><td><code>Reports.pendingReasons</code></td><td>一对多分组、按键查找</td></tr>
+            <tr><td>需要保留显示或输出顺序的键值结构</td><td><code>LinkedHashMap</code></td><td><code>SkillFile.render</code></td><td>插入顺序稳定</td></tr>
+            <tr><td>固定不变的常量、下拉选项</td><td><code>List.of</code></td><td><code>SkillFile.REQUIRED_FIELDS</code></td><td>不可变、顺序固定</td></tr>
+            <tr><td>快速构造小型不可变键值数据</td><td><code>Map.of</code></td><td><code>SkillService.update</code></td><td>简洁、不允许修改</td></tr>
+            <tr><td>单条记录可能查不到</td><td><code>Optional&lt;T&gt;</code></td><td><code>Users.findById</code></td><td>明确表达“可能不存在”</td></tr>
+            <tr><td>把行对象批量转换成 DTO</td><td><code>stream().map(...).toList()</code></td><td><code>SkillService.list</code></td><td>类型转换、保持顺序、只读结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <span class="callout-icon" aria-hidden="true">✓</span>
+        <div>
+          <span class="callout-title">为什么项目里几乎没有 <code>Queue</code>、<code>Deque</code>、<code>TreeMap</code>？</span>
+          <p>它是同步的 Web 请求后端，排序、分组、分页大多交给 SQL 完成，没有异步任务队列这种业务需求。学习时不必为了“用全集合类”硬套，先看业务需要解决什么问题。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section" id="pitfalls" aria-labelledby="pitfalls-title">
+      <div class="section-head">
+        <span class="eyebrow">07 · PITFALLS</span>
+        <h2 id="pitfalls-title">七条容易踩的坑</h2>
+        <p class="lead">点击每一项展开说明。它们都能在项目的真实代码里找到对应场景。</p>
+      </div>
+
+      <div class="pitfalls">
+        <details class="pitfall" open>
+          <summary><span class="num">01</span><span>不可变集合不能改</span></summary>
+          <div class="pitfall-body">
+            <p><code>Stream.toList()</code>、<code>List.of()</code>、<code>Set.of()</code>、<code>Map.of()</code> 都不可修改。项目里它们用于只读返回和全局常量；如果需要追加元素，使用 <code>new ArrayList&lt;&gt;(...)</code> 或 <code>new LinkedHashSet&lt;&gt;(...)</code> 复制一份。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">02</span><span>用 <code>put</code> 做分组会覆盖旧数据</span></summary>
+          <div class="pitfall-body">
+            <p>收集一对多关系时用 <code>computeIfAbsent(key, k -&gt; new ArrayList&lt;&gt;()).add(value)</code>。如果写成 <code>put(key, new ArrayList&lt;&gt;())</code>，同一个 key 的旧数据就会被覆盖，管理端看不到此前的原因。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">03</span><span><code>List.contains</code> 和 <code>Set.contains</code> 的代价不同</span></summary>
+          <div class="pitfall-body">
+            <p><code>List.contains</code> 从头逐个元素比较，平均 O(n)，而且不会自动去重；<code>HashSet.contains</code> 通过哈希平均 O(1)。收藏标记这种“判断存在性”的场景要用 <code>Set</code>；如果只是需要保存多个元素并且保持顺序，才选 <code>List</code>。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">04</span><span><code>HashMap</code> 不保证顺序，<code>LinkedHashMap</code> 才保留插入顺序</span></summary>
+          <div class="pitfall-body">
+            <p>需要稳定输出 YAML 字段顺序时用 <code>LinkedHashMap</code>；需要按键排序用 <code>TreeMap</code>。JSON 里 Map 的字段顺序有时能观察到，但不应把它当作业务语义依赖。同理，<code>HashSet</code> 不保证迭代顺序，需要有序去重时用 <code>LinkedHashSet</code>。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">05</span><span>去重与否是业务语义，不只是性能问题</span></summary>
+          <div class="pitfall-body">
+            <p>举报原因用 <code>List</code> 会保留同一原因的多次举报；如果产品要“原因标签去重”，应该换成 <code>LinkedHashSet</code> 或在输出时去重。先定义清楚产品到底要展示什么。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">06</span><span>自定义对象放进 <code>HashSet</code> 或作为 <code>HashMap</code> 的 key，必须正确实现 <code>equals</code> 和 <code>hashCode</code></span></summary>
+          <div class="pitfall-body">
+            <p>项目里 key 是 <code>Long</code>、<code>String</code> 这类 JDK 自带类型，它们已经实现好了。如果以后用自己写的类做 key，就不能用可变字段参与哈希计算。另外，<code>Long</code> 等包装类型的值判断相等要用 <code>equals</code>，集合的 <code>contains</code> 内部也是按 <code>equals</code> 比较。</p>
+          </div>
+        </details>
+        <details class="pitfall">
+          <summary><span class="num">07</span><span>遍历中不要直接增删；先分清集合是否被共享</span></summary>
+          <div class="pitfall-body">
+            <p>增强 for 遍历 <code>List</code> 或 <code>Map</code> 时直接 <code>add</code> / <code>remove</code> 可能触发 <code>ConcurrentModificationException</code>，需要删除时用 <code>removeIf</code> 或迭代器。</p>
+            <p>项目中的这些集合基本都是方法内局部变量、每次请求新建，不存在多个线程共享同一个集合，所以用 <code>ArrayList</code>、<code>HashSet</code>、<code>LinkedHashMap</code> 这种非线程安全实现就够了。如果以后做共享缓存，再考虑 <code>ConcurrentHashMap</code> 等并发集合。</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="card section" id="walkthrough" aria-labelledby="walkthrough-title">
+      <div class="section-head">
+        <span class="eyebrow">08 · WALKTHROUGH</span>
+        <h2 id="walkthrough-title">串联实战：小林打开发现页第 1 页</h2>
+        <p class="lead">把前面所有集合放回一条真实的请求路径里，看看它们各自承担哪一段工作。</p>
+      </div>
+
+      <div class="timeline">
+        <div class="tl-step">
+          <span class="tl-marker">01</span>
+          <div class="tl-content">
+            <strong>查出当前页</strong>
+            <p><code>SkillService.list</code> 调用 <code>skills.searchPublished(...)</code>，在数据库里按条件、排序、分页查出一页技能，返回 <code>List&lt;Row&gt;</code>。</p>
+            <div class="tl-tags"><span class="tag list">List&lt;Row&gt;</span><span class="tag">SQL ORDER BY + LIMIT/OFFSET</span></div>
+          </div>
+        </div>
+        <div class="tl-step">
+          <span class="tl-marker">02</span>
+          <div class="tl-content">
+            <strong>标记收藏</strong>
+            <p>从这页 <code>Row</code> 提取技能 ID，调用 <code>favoritedIds(...)</code>，一条 SQL 查出小林的收藏 ID，放进 <code>HashSet&lt;Long&gt;</code>。游客则提前返回 <code>Set.of()</code>。</p>
+            <div class="tl-tags"><span class="tag set">Set&lt;Long&gt;</span><span class="tag">1 次批量查询</span></div>
+          </div>
+        </div>
+        <div class="tl-step">
+          <span class="tl-marker">03</span>
+          <div class="tl-content">
+            <strong>装配响应卡片</strong>
+            <p>遍历这页技能，用 <code>favorites.contains(id)</code> 判断收藏状态，再通过 <code>assembler.summary(...)</code> 转成 <code>Dtos.SkillSummary</code>，收集成新的 <code>List</code>。</p>
+            <div class="tl-tags"><span class="tag list">List&lt;SkillSummary&gt;</span><span class="tag misc">stream().map().toList()</span></div>
+          </div>
+        </div>
+        <div class="tl-step">
+          <span class="tl-marker">04</span>
+          <div class="tl-content">
+            <strong>包装分页信息</strong>
+            <p><code>PageDto</code> 把列表和 <code>total</code>、<code>page</code>、<code>pageSize</code>、<code>hasMore</code> 一起返回，客户端据此渲染首页并决定是否继续加载。</p>
+            <div class="tl-tags"><span class="tag misc">PageDto</span><span class="tag">items + total + hasMore</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div class="sum-chip"><strong>List</strong><span>有序分页</span></div>
+        <div class="sum-chip"><strong>Set</strong><span>收藏判断</span></div>
+        <div class="sum-chip"><strong>Map</strong><span>举报分组</span></div>
+        <div class="sum-chip"><strong>LinkedHashMap</strong><span>YAML 保序</span></div>
+      </div>
+    </section>
+
+    <section class="card section" id="quiz" aria-labelledby="quiz-title">
+      <div class="section-head">
+        <span class="eyebrow">09 · SELF CHECK</span>
+        <h2 id="quiz-title">三道题检验理解</h2>
+        <p class="lead">先自己选出答案，再点选项查看结果和解析。每道题只能作答一次。</p>
+      </div>
+
+      <div class="quiz-head">
+        <p>场景都来自上面读过的项目代码。</p>
+        <span class="score-pill" id="quizScore" aria-live="polite">已完成 0 / 3</span>
+      </div>
+
+      <div class="quiz-list">
+        <div class="quiz" data-quiz>
+          <div class="quiz-q"><span class="quiz-num">1</span><h3>把 <code>favoritedIds</code> 里的 <code>new HashSet&lt;&gt;(ids)</code> 改成 <code>new ArrayList&lt;&gt;(ids)</code>，并同步修改返回类型和调用处。功能还能工作吗？会失去什么？</h3></div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">A</span><span>完全不能工作，<code>List</code> 没有 <code>contains</code> 方法</span></button>
+            <button class="quiz-option" type="button" data-correct="true"><span class="opt-key">B</span><span>仍可工作，但 <code>contains</code> 从平均 O(1) 变成 O(n)，并且不再自动去重</span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">C</span><span>一定会编译失败，因为 <code>ArrayList</code> 不能存 <code>Long</code></span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">D</span><span>每次调用都会抛异常，只能换成 <code>LinkedList</code></span></button>
+          </div>
+          <div class="quiz-explain" hidden>
+            <strong>正确答案：B · 回答解析</strong>
+            <p>同步把返回类型改成 <code>List&lt;Long&gt;</code>、调用处也改成 <code>List&lt;Long&gt;</code> 后可以编译，<code>contains</code> 也能用。但查找从平均 O(1) 变成 O(n)，且 <code>List</code> 不会自动去重。这里需要的是成员判断，所以 <code>Set</code> 更贴合语义。</p>
+          </div>
+        </div>
+
+        <div class="quiz" data-quiz>
+          <div class="quiz-q"><span class="quiz-num">2</span><h3>把 <code>pendingReasons</code> 里的 <code>computeIfAbsent(skillId, k -&gt; new ArrayList&lt;&gt;()).add(reason)</code> 改成 <code>result.put(skillId, new ArrayList&lt;&gt;()).add(reason)</code>，会发生什么？</h3></div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">A</span><span>没有变化，仍然会把所有原因收齐</span></button>
+            <button class="quiz-option" type="button" data-correct="true"><span class="opt-key">B</span><span>同一技能之前收集的原因被覆盖，最后只剩最后一条原因</span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">C</span><span>直接编译失败，因为 <code>put</code> 不能链式调用 <code>add</code></span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">D</span><span>所有技能的原因会被合并进同一个列表</span></button>
+          </div>
+          <div class="quiz-explain" hidden>
+            <strong>正确答案：B · 回答解析</strong>
+            <p><code>put(...)</code> 每次都会用新列表替换旧列表，再向新列表 <code>add</code>，因此同一技能最后只剩最后一条原因；<code>computeIfAbsent</code> 才会复用已有列表，把多条原因累加到同一个 <code>ArrayList</code> 中。</p>
+          </div>
+        </div>
+
+        <div class="quiz" data-quiz>
+          <div class="quiz-q"><span class="quiz-num">3</span><h3>把 <code>SkillFile.render</code> 里的 <code>LinkedHashMap</code> 换成 <code>HashMap</code>，技能还能正常解析保存吗？为什么字段顺序可能变化？</h3></div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">A</span><span>不能保存，编译阶段就会失败</span></button>
+            <button class="quiz-option" type="button" data-correct="true"><span class="opt-key">B</span><span>能正常解析保存，但三个必填字段置顶及额外字段的相对顺序不再有保证</span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">C</span><span>能保存，但所有非必填字段都会丢失</span></button>
+            <button class="quiz-option" type="button" data-correct="false"><span class="opt-key">D</span><span>能保存，但必填字段会在文件里重复出现</span></button>
+          </div>
+          <div class="quiz-explain" hidden>
+            <strong>正确答案：B · 回答解析</strong>
+            <p>YAML 语义不依赖字段顺序，所以换成 <code>HashMap</code> 仍然可以解析和保存。但 <code>HashMap</code> 不保证迭代顺序，必填字段置顶和扩展字段的相对顺序不再有保证，生成的文件 diff 会不稳定。需要稳定字段顺序，就应该继续用 <code>LinkedHashMap</code>。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="quiz-actions">
+        <button class="btn-ghost" id="quizReset" type="button">重新做一遍</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <a class="back-top" href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
+      <div>基于 <strong>SkillHub 后端源码与 PRD</strong> 整理 · Java 17 / Spring Boot 3.2.5</div>
+      <div>单文件离线讲义，无外部依赖 · <span id="year">2026</span></div>
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var root = document.documentElement;
+  var body = document.body;
+
+  /* ---------- Java syntax highlighting (browser-side, no dependencies) ---------- */
+  var javaKeywords = new Set([
+    'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const',
+    'continue', 'default', 'do', 'double', 'else', 'enum', 'extends', 'final', 'finally', 'float',
+    'for', 'goto', 'if', 'implements', 'import', 'instanceof', 'int', 'interface', 'long', 'native',
+    'new', 'package', 'private', 'protected', 'public', 'return', 'short', 'static', 'strictfp',
+    'super', 'switch', 'synchronized', 'this', 'throw', 'throws', 'transient', 'try', 'void',
+    'volatile', 'while', 'true', 'false', 'null', 'var', 'yield', 'record', 'sealed', 'permits'
+  ]);
+
+  function escapeHtml(value) {
+    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function highlightJava(code) {
+    var source = code.textContent;
+    var escaped = escapeHtml(source);
+    var tokenPattern = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*")|(@[A-Za-z_]\w*)|\b([A-Za-z_$][\w$]*)\b|\b(\d[\d_]*(?:\.\d+)?[LlfFdD]?)\b/g;
+    code.innerHTML = escaped.replace(tokenPattern, function (match, comment, string, annotation, word, number) {
+      if (comment) return '<span class="tok-comment">' + comment + '</span>';
+      if (string) return '<span class="tok-string">' + string + '</span>';
+      if (annotation) return '<span class="tok-ann">' + annotation + '</span>';
+      if (number) return '<span class="tok-num">' + number + '</span>';
+      if (word) {
+        if (javaKeywords.has(word)) return '<span class="tok-kw">' + word + '</span>';
+        if (/^[A-Z]/.test(word)) return '<span class="tok-type">' + word + '</span>';
+        return word;
+      }
+      return match;
+    });
+  }
+
+  document.querySelectorAll('pre code.language-java').forEach(highlightJava);
+
+  /* ---------- Theme toggle ---------- */
+  var themeToggle = document.getElementById('themeToggle');
+  var themeLabel = document.getElementById('themeLabel');
+
+  function syncThemeButton() {
+    if (!themeToggle || !themeLabel) return;
+    var dark = root.dataset.theme === 'dark';
+    themeLabel.textContent = dark ? '浅色' : '深色';
+    themeToggle.setAttribute('aria-label', dark ? '切换到浅色主题' : '切换到深色主题');
+  }
+  syncThemeButton();
+  if (themeToggle) {
+    themeToggle.addEventListener('click', function () {
+      var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      try { localStorage.setItem('skillhub-collections-theme', next); } catch (error) {}
+      syncThemeButton();
+    });
+  }
+
+  /* ---------- Print / PDF ---------- */
+  var printBtn = document.getElementById('printBtn');
+  var themeBeforePrint = null;
+  window.addEventListener('beforeprint', function () {
+    themeBeforePrint = root.dataset.theme;
+    root.dataset.theme = 'light';
+  });
+  window.addEventListener('afterprint', function () {
+    if (themeBeforePrint) root.dataset.theme = themeBeforePrint;
+    themeBeforePrint = null;
+    syncThemeButton();
+  });
+  if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
+  /* ---------- Copy code ---------- */
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (error) { ok = false; }
+    area.remove();
+    return ok;
+  }
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var card = button.closest('.code-card');
+      var code = card ? card.querySelector('pre code') : null;
+      if (!code) return;
+      copyText(code.textContent).then(function (ok) {
+        button.textContent = ok ? '已复制' : '复制失败';
+        button.classList.toggle('copied', ok);
+        window.setTimeout(function () {
+          button.textContent = '复制';
+          button.classList.remove('copied');
+        }, 1500);
+      });
+    });
+  });
+
+  /* ---------- Mobile table of contents ---------- */
+  var tocToggle = document.getElementById('tocToggle');
+  var tocClose = document.getElementById('tocClose');
+  var sidebar = document.getElementById('sidebar');
+  var navOverlay = document.getElementById('navOverlay');
+
+  function openNav() {
+    if (!sidebar) return;
+    sidebar.classList.add('open');
+    if (navOverlay) navOverlay.classList.add('show');
+    body.classList.add('nav-open');
+    if (tocToggle) tocToggle.setAttribute('aria-expanded', 'true');
+    window.setTimeout(function () {
+      if (tocClose && sidebar.classList.contains('open')) tocClose.focus({ preventScroll: true });
+    }, 60);
+  }
+  function closeNav(returnFocus) {
+    if (!sidebar) return;
+    sidebar.classList.remove('open');
+    if (navOverlay) navOverlay.classList.remove('show');
+    body.classList.remove('nav-open');
+    if (tocToggle) {
+      tocToggle.setAttribute('aria-expanded', 'false');
+      if (returnFocus) tocToggle.focus();
+    }
+  }
+  if (tocToggle) tocToggle.addEventListener('click', openNav);
+  if (tocClose) tocClose.addEventListener('click', function () { closeNav(true); });
+  if (navOverlay) navOverlay.addEventListener('click', function () { closeNav(true); });
+  if (sidebar) {
+    sidebar.querySelectorAll('.toc a').forEach(function (link) {
+      link.addEventListener('click', function () { closeNav(false); });
+    });
+    sidebar.addEventListener('keydown', function (event) {
+      if (event.key !== 'Tab' || !body.classList.contains('nav-open')) return;
+      var focusable = sidebar.querySelectorAll('a[href], button:not([disabled])');
+      if (!focusable.length) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && body.classList.contains('nav-open')) closeNav(true);
+  });
+  if (window.matchMedia) {
+    var desktopQuery = window.matchMedia('(min-width: 1041px)');
+    var onDesktop = function (event) { if (event.matches) closeNav(false); };
+    if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', onDesktop);
+    else if (desktopQuery.addListener) desktopQuery.addListener(onDesktop);
+  }
+
+  /* ---------- Reading progress + active TOC ---------- */
+  var progressBar = document.getElementById('progressBar');
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+  var sections = navLinks.map(function (link) {
+    return document.querySelector(link.getAttribute('href'));
+  }).filter(Boolean);
+  var scrollQueued = false;
+
+  function updateScrollState() {
+    var doc = root;
+    var scrollable = doc.scrollHeight - window.innerHeight;
+    var ratio = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+    if (progressBar) progressBar.style.width = (ratio * 100).toFixed(2) + '%';
+
+    var current = null;
+    sections.forEach(function (section) {
+      if (section.getBoundingClientRect().top <= 138) current = section;
+    });
+    navLinks.forEach(function (link) {
+      var active = !!current && link.getAttribute('href') === '#' + current.id;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    scrollQueued = false;
+  }
+  function requestScrollUpdate() {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    window.requestAnimationFrame(updateScrollState);
+  }
+  window.addEventListener('scroll', requestScrollUpdate, { passive: true });
+  window.addEventListener('resize', requestScrollUpdate);
+  updateScrollState();
+
+  /* ---------- Quiz ---------- */
+  var quizzes = Array.prototype.slice.call(document.querySelectorAll('[data-quiz]'));
+  var scoreEl = document.getElementById('quizScore');
+  var resetBtn = document.getElementById('quizReset');
+
+  function updateScore() {
+    if (!scoreEl) return;
+    var done = quizzes.filter(function (quiz) { return quiz.classList.contains('answered'); }).length;
+    scoreEl.textContent = '已完成 ' + done + ' / ' + quizzes.length;
+  }
+
+  quizzes.forEach(function (quiz) {
+    var options = Array.prototype.slice.call(quiz.querySelectorAll('.quiz-option'));
+    var explain = quiz.querySelector('.quiz-explain');
+    var verdict = quiz.querySelector('.quiz-explain strong');
+    options.forEach(function (option) {
+      option.addEventListener('click', function () {
+        if (quiz.classList.contains('answered')) return;
+        quiz.classList.add('answered');
+        var correct = option.dataset.correct === 'true';
+        options.forEach(function (item) {
+          item.disabled = true;
+          if (item.dataset.correct === 'true') item.classList.add('correct');
+        });
+        if (!correct) option.classList.add('wrong');
+        if (explain) {
+          if (verdict) {
+            verdict.textContent = (correct ? '回答正确' : '回答有误 · 正确答案已标绿') + ' · 解析';
+          }
+          explain.hidden = false;
+        }
+        updateScore();
+      });
+    });
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      quizzes.forEach(function (quiz) {
+        quiz.classList.remove('answered');
+        quiz.querySelectorAll('.quiz-option').forEach(function (option) {
+          option.disabled = false;
+          option.classList.remove('correct', 'wrong');
+        });
+        var explain = quiz.querySelector('.quiz-explain');
+        if (explain) explain.hidden = true;
+      });
+      updateScore();
+    });
+  }
+  updateScore();
+
+  /* ---------- Footer year ---------- */
+  var yearEl = document.getElementById('year');
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+})();
+</script>
+</body>
+</html>

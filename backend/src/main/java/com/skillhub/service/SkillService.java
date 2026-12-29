@@ -64,7 +64,34 @@ public class SkillService {
         }
         Skills.Row row = mustFind(id);
         assertReadable(row, viewer);
-        return assembler.detail(row, skills.isFavorited(viewer.id(), id));
+        return assembler.detail(row, skills.isFavorited(viewer.id(), id),
+                authorContactable(row.authorId()));
+    }
+
+    /**
+     * 作者主动点击「联系作者」后才返回邮箱。
+     * 邮箱不进入详情/列表；未上架、作者本人、作者关闭允许联系均拒绝。
+     */
+    public Dtos.AuthorContact authorContact(long id, CurrentUser me) {
+        if (me == null) {
+            throw ApiException.unauthorized("查看作者邮箱需要登录");
+        }
+        Skills.Row row = mustFind(id);
+        if (!"published".equals(row.status())) {
+            throw ApiException.forbidden("SKILL_NOT_PUBLISHED", "该技能未上架，暂不可联系作者");
+        }
+        if (me.id() == row.authorId()) {
+            throw ApiException.badRequest("CANNOT_CONTACT_SELF", "不能联系自己");
+        }
+        Users.Row author = users.findById(row.authorId())
+                .orElseThrow(() -> ApiException.notFound("AUTHOR_UNAVAILABLE", "作者暂不可联系"));
+        if (!"active".equals(author.status())) {
+            throw ApiException.notFound("AUTHOR_UNAVAILABLE", "作者暂不可联系");
+        }
+        if (!author.contactable()) {
+            throw ApiException.forbidden("CONTACT_DISABLED", "作者暂未开放邮箱联系");
+        }
+        return new Dtos.AuthorContact(author.nickname(), author.email() == null ? "" : author.email());
     }
 
     /** 下载 / 复制用的原始全文。 */
@@ -203,6 +230,13 @@ public class SkillService {
     }
 
     // ---------------------------------------------------------------- 内部
+
+    /** 详情页只拿到布尔值，不暴露邮箱；封禁作者也不显示联系入口。 */
+    private boolean authorContactable(long authorId) {
+        return users.findById(authorId)
+                .map(row -> "active".equals(row.status()) && row.contactable())
+                .orElse(false);
+    }
 
     public Skills.Row mustFind(long id) {
         return skills.findById(id)

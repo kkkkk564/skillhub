@@ -36,6 +36,12 @@ public class UsersController {
         return userService.updateNickname(me, body.nickname());
     }
 
+    /** 允许联系开关：关闭后详情页隐藏邮件按钮，作者邮箱接口也拒绝返回。 */
+    @PatchMapping("/me/contactable")
+    public Dtos.Me updateContactable(@Auth CurrentUser me, @RequestBody Requests.Contactable body) {
+        return userService.updateContactable(me, body.enabled());
+    }
+
     /** 上传头像（base64 JPEG/PNG，≤200KB）。 */
     @PostMapping("/me/avatar")
     public Dtos.Me updateAvatar(@Auth CurrentUser me, @RequestBody Requests.UpdateAvatar body) {

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=360, initial-scale=1">
+<title>SkillHub 管理端 · 封禁用户设计稿</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; width: 360px; height: 804px; overflow: hidden; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    background: #F4F5F7; color: #14161A;
+  }
+  .screen { display: none; position: relative; width: 360px; height: 804px; padding: 0 20px; }
+  body[data-s="settings"] #settings,
+  body[data-s="users"] #users,
+  body[data-s="user-modal"] #user-modal,
+  body[data-s="report"] #report { display: block; }
+
+  .statusbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 11px; font-weight: 600; z-index: 20;
+  }
+  .sb-icons { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #14161A; }
+  .sb-icons .dot { width: 4px; height: 4px; border-radius: 50%; background: #14161A; }
+  .sb-icons .battery { width: 17px; height: 8px; border: 1px solid #14161A; border-radius: 2px; position: relative; }
+  .sb-icons .battery::after { content: ""; position: absolute; right: -3px; top: 2px; width: 2px; height: 3px; background: #14161A; border-radius: 1px; }
+  .sb-icons .battery::before { content: ""; position: absolute; left: 1px; top: 1px; bottom: 1px; width: 11px; background: #14161A; border-radius: 1px; }
+
+  .back {
+    width: 40px; height: 40px; border-radius: 50%; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 20px; position: relative; z-index: 5;
+  }
+  .back svg { width: 18px; height: 18px; }
+  .title { font-size: 30px; font-weight: 800; letter-spacing: -.5px; margin-top: 14px; }
+  .sub { font-size: 12px; color: #9CA3AF; margin-top: 4px; }
+  .section-label { font-size: 12px; color: #9CA3AF; font-weight: 600; margin: 16px 0 8px 4px; }
+
+  .card { background: #fff; border-radius: 18px; }
+  .profile { display: flex; align-items: center; gap: 12px; padding: 16px; margin-top: 16px; }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; color: #fff; font-size: 15px; font-weight: 700;
+    flex: none;
+  }
+  .avatar.sm { width: 38px; height: 38px; font-size: 13px; }
+  .avatar.lg { width: 56px; height: 56px; font-size: 18px; }
+  .name { font-size: 16px; font-weight: 700; line-height: 1.25; }
+  .email { font-size: 12px; color: #9CA3AF; margin-top: 3px; }
+  .hint { font-size: 11.5px; color: #9CA3AF; margin-top: 4px; }
+
+  .rows { margin-top: 12px; overflow: hidden; }
+  .row { height: 54px; padding: 0 16px; display: flex; align-items: center; gap: 10px; }
+  .row + .row { border-top: 1px solid #EDEFF2; margin-left: 16px; padding-left: 0; }
+  .row .label { font-size: 14.5px; font-weight: 700; }
+  .row .value { margin-left: auto; font-size: 12.5px; color: #9CA3AF; }
+  .chev { width: 16px; height: 16px; margin-left: 4px; opacity: .65; }
+
+  .admin-row { margin-top: 0; }
+  .manage-icon {
+    width: 34px; height: 34px; border-radius: 11px; background: #EEF0FF;
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .manage-icon svg { width: 18px; height: 18px; }
+  .count-pill { font-size: 11px; color: #4F46E5; background: #EEF0FF; border-radius: 999px; padding: 3px 8px; font-weight: 700; }
+
+  .logout {
+    height: 50px; border-radius: 14px; background: #FDECEA; color: #EF4444;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; margin-top: 20px;
+  }
+  .version { text-align: center; color: #9CA3AF; font-size: 11.5px; margin-top: 18px; }
+
+  .user-list { margin-top: 14px; overflow: hidden; }
+  .user-row { min-height: 84px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .user-row + .user-row { border-top: 1px solid #EDEFF2; margin-left: 14px; padding-left: 0; }
+  .user-main { min-width: 0; flex: 1; }
+  .user-line { display: flex; align-items: center; gap: 6px; }
+  .user-line .name { font-size: 14.5px; }
+  .role-chip { font-size: 9.5px; color: #4B5563; background: #EFF1F4; border-radius: 5px; padding: 2px 5px; font-weight: 700; }
+  .role-chip.admin { color: #4F46E5; background: #EEF0FF; }
+  .user-email { font-size: 11px; color: #9CA3AF; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-meta { font-size: 10.5px; color: #9CA3AF; margin-top: 4px; }
+  .state { font-size: 10.5px; border-radius: 999px; padding: 3px 8px; font-weight: 700; flex: none; }
+  .state.ok { color: #16794A; background: #E8F8EE; }
+  .state.banned { color: #B42318; background: #FDECEA; }
+  .list-note { text-align: center; font-size: 11px; color: #9CA3AF; margin-top: 14px; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(20,22,26,.42); }
+  .modal {
+    position: absolute; left: 20px; right: 20px; top: 104px;
+    background: #fff; border-radius: 24px; padding: 20px 20px 16px;
+    box-shadow: 0 18px 50px rgba(20,22,26,.18);
+  }
+  .modal-handle { width: 34px; height: 4px; border-radius: 4px; background: #E2E5EB; margin: -8px auto 14px; }
+  .modal-title { font-size: 18px; font-weight: 800; }
+  .modal-sub { font-size: 11.5px; color: #9CA3AF; margin-top: 3px; }
+  .modal-user { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .modal-user .name { font-size: 17px; }
+  .chips { display: flex; gap: 6px; margin-top: 6px; }
+  .mini-chip { font-size: 10px; border-radius: 999px; padding: 2px 7px; font-weight: 700; }
+  .mini-chip.role { color: #4F46E5; background: #EEF0FF; }
+  .mini-chip.ok { color: #16794A; background: #E8F8EE; }
+  .mini-chip.danger { color: #B42318; background: #FDECEA; }
+  .info-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px;
+    background: #F7F8FA; border-radius: 14px; padding: 14px; margin-top: 16px;
+  }
+  .info-label { font-size: 10.5px; color: #9CA3AF; }
+  .info-value { font-size: 12.5px; font-weight: 700; margin-top: 3px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .btn {
+    flex: 1; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+  }
+  .btn.danger { background: #EF4444; color: #fff; }
+  .btn.ghost { background: #F1F2F5; color: #9CA3AF; }
+  .btn.primary { background: #4F46E5; color: #fff; }
+  .modal-note { font-size: 10.5px; color: #9CA3AF; line-height: 1.5; margin-top: 12px; text-align: center; }
+
+  .report-head { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; }
+  .report-title { font-size: 24px; font-weight: 800; flex: 1; line-height: 1.25; }
+  .badge { font-size: 10px; border-radius: 999px; padding: 4px 8px; font-weight: 700; flex: none; margin-top: 3px; }
+  .badge.ok { color: #16794A; background: #E8F8EE; }
+  .meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9CA3AF; margin-top: 8px; }
+  .meta .name { font-size: 11.5px; color: #6B7280; font-weight: 600; }
+  .content-card { padding: 15px 16px; margin-top: 12px; font-size: 13px; line-height: 1.7; color: #373C44; }
+  .reports-card { padding: 14px 16px 6px; margin-top: 12px; }
+  .reports-title { font-size: 13.5px; font-weight: 800; }
+  .report-item { padding: 10px 0 9px; }
+  .report-item + .report-item { border-top: 1px solid #EDEFF2; }
+  .report-top { display: flex; align-items: center; gap: 6px; }
+  .reason { font-size: 12px; color: #B42318; font-weight: 700; }
+  .report-time { margin-left: auto; font-size: 10px; color: #9CA3AF; }
+  .report-detail { font-size: 11.5px; color: #6B7280; margin-top: 3px; }
+
+  .risk-card { margin-top: 12px; padding: 14px 16px 15px; border: 1px solid #F6C9C5; background: #FFF8F7; }
+  .risk-head { display: flex; align-items: center; gap: 7px; }
+  .risk-title { font-size: 13.5px; font-weight: 800; color: #B42318; }
+  .risk-count { font-size: 11px; color: #B42318; background: #FDECEA; border-radius: 999px; padding: 3px 8px; font-weight: 800; }
+  .risk-desc { font-size: 11.5px; color: #6B7280; line-height: 1.55; margin-top: 6px; }
+  .risk-btn {
+    height: 44px; border-radius: 22px; border: 1px solid #EF4444; color: #EF4444;
+    display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 800;
+    margin-top: 10px; background: #fff;
+  }
+  .risk-btn svg { width: 15px; height: 15px; margin-right: 5px; }
+  .risk-help { font-size: 10px; color: #9CA3AF; text-align: center; margin-top: 6px; }
+  .progress { display: flex; align-items: center; gap: 6px; margin-top: 9px; }
+  .pdot { flex: 1; height: 5px; border-radius: 4px; background: #F1D7D4; }
+  .pdot.on { background: #EF4444; }
+  .progress-label { font-size: 10px; color: #9CA3AF; margin-left: 2px; }
+
+  .actionbar {
+    position: absolute; left: 20px; right: 20px; bottom: 18px; height: 64px;
+    background: #fff; border: 1px solid #E2E5EB; border-radius: 33px;
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  }
+  .act { flex: 1; height: 48px; border-radius: 22px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 800; }
+  .act.gray { background: #4B5563; color: #fff; }
+  .act.red { background: #EF4444; color: #fff; }
+</style>
+</head>
+<body data-s="report">
+<script>
+  const q = new URLSearchParams(location.search).get('s');
+  if (q) document.body.dataset.s = q;
+</script>
+
+<!-- ============ 1. 设置 ============ -->
+<section class="screen" id="settings">
+  <div class="statusbar"><span>23:16</span><span class="sb-icons"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="battery"></span></span></div>
+  <div class="back"><svg viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+  <div class="title">设置</div>
+
+  <div class="card profile">
+    <div class="avatar" style="background:#5B8DEF">管</div>
+    <div style="flex:1;min-width:0">
+      <div class="name">管理员</div>
+      <div class="email">2630307115@qq.com</div>
+      <div class="hint">点击头像上传新头像</div>
+    </div>
+    <div style="width:34px;height:34px;border-radius:50%;background:#F1F2F5;display:flex;align-items:center;justify-content:center">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+    </div>
+  </div>
+
+  <div class="card rows">
+    <div class="row"><span class="label">昵称</span><span class="value">管理员</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></div>
+    <div class="row"><span class="label">修改密码</span><span class="value">已设置</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></div>
+  </div>
+
+  <div class="section-label">管理</div>
+  <div class="card rows admin-row">
+    <div class="row">
+      <span class="manage-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <div style="flex:1">
+        <div class="label">人员管理</div>
+        <div style="font-size:10.5px;color:#9CA3AF;margin-top:2px">查看全部注册用户，封禁 / 解封</div>
+      </div>
+      <span class="count-pill">8 位</span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+    </div>
+  </div>
+
+  <div class="logout">退出登录</div>
+  <div class="version">SkillHub Android v1.0.5</div>
+</section>
+
+<!-- ============ 2. 人员管理 ============ -->
+<section class="screen" id="users">
+  <div class="statusbar"><span>23:16</span><span class="sb-icons"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="battery"></span></span></div>
+  <div class="back"><svg viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+  <div class="title">人员管理</div>
+  <div class="sub">共 8 位注册用户 · 按注册时间倒序</div>
+
+  <div class="card user-list">
+    <div class="user-row">
+      <div class="avatar sm" style="background:#5B8DEF">管</div>
+      <div class="user-main">
+        <div class="user-line"><span class="name">管理员</span><span class="role-chip admin">管理员</span></div>
+        <div class="user-email">2630307115@qq.com</div>
+        <div class="user-meta">注册于 11-20 · 7 个已上架技能</div>
+      </div>
+      <span class="state ok">正常</span>
+    </div>
+    <div class="user-row">
+      <div class="avatar sm" style="background:#F2994A">D</div>
+      <div class="user-main">
+        <div class="user-line"><span class="name">DJ</span><span class="role-chip">普通用户</span></div>
+        <div class="user-email">dj@skillhub.local</div>
+        <div class="user-meta">注册于 11-20 · 1 个已上架技能</div>
+      </div>
+      <span class="state ok">正常</span>
+    </div>
+    <div class="user-row">
+      <div class="avatar sm" style="background:#EB5757">李</div>
+      <div class="user-main">
+        <div class="user-line"><span class="name">李四</span><span class="role-chip">普通用户</span></div>
+        <div class="user-email">lisi@example.com</div>
+        <div class="user-meta">举报成立 3 次 · 2 个已上架技能</div>
+      </div>
+      <span class="state ok">正常</span>
+    </div>
+    <div class="user-row">
+      <div class="avatar sm" style="background:#27AE60">王</div>
+      <div class="user-main">
+        <div class="user-line"><span class="name">王五</span><span class="role-chip">普通用户</span></div>
+        <div class="user-email">wangwu@example.com</div>
+        <div class="user-meta">注册于 11-19 · 0 个已上架技能</div>
+      </div>
+      <span class="state banned">已封禁</span>
+    </div>
+    <div class="user-row">
+      <div class="avatar sm" style="background:#9B51E0">赵</div>
+      <div class="user-main">
+        <div class="user-line"><span class="name">赵六</span><span class="role-chip">普通用户</span></div>
+        <div class="user-email">zhaoliu@example.com</div>
+        <div class="user-meta">注册于 11-18 · 0 个已上架技能</div>
+      </div>
+      <span class="state ok">正常</span>
+    </div>
+  </div>
+  <div class="list-note">点击用户查看注册信息 · 封禁 / 解封</div>
+</section>
+
+<!-- ============ 3. 用户弹窗 ============ -->
+<section class="screen" id="user-modal">
+  <div class="statusbar"><span>23:16</span><span class="sb-icons"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="battery"></span></span></div>
+  <div class="back" style="opacity:.35"><svg viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+  <div class="title" style="opacity:.25">人员管理</div>
+  <div class="sub" style="opacity:.25">共 8 位注册用户</div>
+  <div class="overlay"></div>
+
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="display:flex;align-items:flex-start">
+      <div>
+        <div class="modal-title">用户资料</div>
+        <div class="modal-sub">查看注册信息并管理账号状态</div>
+      </div>
+      <div style="margin-left:auto;width:30px;height:30px;border-radius:50%;background:#F1F2F5;display:flex;align-items:center;justify-content:center">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </div>
+    </div>
+
+    <div class="modal-user">
+      <div class="avatar lg" style="background:#EB5757">李</div>
+      <div>
+        <div class="name">李四</div>
+        <div class="email">lisi@example.com</div>
+        <div class="chips"><span class="mini-chip role">普通用户</span><span class="mini-chip ok">正常</span></div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div><div class="info-label">用户 ID</div><div class="info-value">#12</div></div>
+      <div><div class="info-label">注册时间</div><div class="info-value">2026-11-20 18:42</div></div>
+      <div><div class="info-label">已发布技能</div><div class="info-value">2 个（均已上架）</div></div>
+      <div><div class="info-label">举报成立</div><div class="info-value" style="color:#B42318">3 次 / 3 次</div></div>
+      <div><div class="info-label">最近登录</div><div class="info-value">2 小时前</div></div>
+      <div><div class="info-label">账号状态</div><div class="info-value">正常</div></div>
+    </div>
+
+    <div class="modal-actions">
+      <div class="btn danger">封禁</div>
+      <div class="btn ghost">解封</div>
+    </div>
+    <div class="modal-note">封禁需填写原因并二次确认；封禁后该用户将无法登录、发布与互动。</div>
+  </div>
+</section>
+
+<!-- ============ 4. 举报详情（可封禁） ============ -->
+<section class="screen" id="report">
+  <div class="statusbar"><span>23:16</span><span class="sb-icons"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="battery"></span></span></div>
+  <div class="back"><svg viewBox="0 0 24 24" fill="none" stroke="#14161A" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+
+  <div class="report-head">
+    <div class="report-title">睡觉</div>
+    <span class="badge ok">已上架</span>
+  </div>
+  <div class="meta">
+    <div class="avatar sm" style="width:20px;height:20px;font-size:9px;background:#EB5757">D</div>
+    <span class="name">DJ</span><span>v1.0.0 · 2 小时前更新</span><span style="margin-left:auto">0 次使用</span>
+  </div>
+
+  <div class="card content-card">V我50帮助您试睡从普通房间到总统套房，为您发现并解决问题</div>
+
+  <div class="card reports-card">
+    <div class="reports-title">举报记录 2 条</div>
+    <div class="report-item">
+      <div class="report-top"><span class="reason">其他</span><span class="report-time">2 分钟前 · boss</span></div>
+      <div class="report-detail">admin content view test</div>
+    </div>
+    <div class="report-item">
+      <div class="report-top"><span class="reason">侵权盗用</span><span class="report-time">2 小时前 · 管理员</span></div>
+      <div class="report-detail">疑似搬运外部付费内容，未能提供授权</div>
+    </div>
+  </div>
+
+  <div class="card risk-card">
+    <div class="risk-head"><span class="risk-title">作者风控</span><span class="risk-count">举报成立 3 次</span></div>
+    <div class="risk-desc">作者已有 3 个技能因举报被下架，达到封禁条件。封禁后该用户将无法登录和发布内容。</div>
+    <div class="risk-btn"><svg viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>封禁用户</div>
+    <div class="risk-help">封禁操作会记入审计日志，可在用户管理中解封</div>
+  </div>
+
+  <div class="actionbar">
+    <div class="act gray">忽略举报</div>
+    <div class="act red">下架技能</div>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillHub 数据库表关系图</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1c2333; --ink2:#5a6478; --ink3:#8a93a6;
+    --line:#e4e8f0; --grid:#eef1f7;
+    --blue:#2563eb; --amber:#d97706; --purple:#7c3aed; --slate:#64748b;
+    --mono:"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1400px;margin:0 auto;padding:28px 24px 60px}
+
+  /* ---------- header ---------- */
+  .hero{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  .hero h1{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+  .hero p{margin:0;color:var(--ink2);font-size:13px}
+  .hero code{font-family:var(--mono);font-size:12px;background:#eef1f7;padding:1px 6px;border-radius:4px;color:#334155}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:92px}
+  .stat b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11px;color:var(--ink3)}
+
+  /* ---------- diagram card ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+  .lg{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2);white-space:nowrap}
+  .lg svg{display:block}
+  .toggles{display:flex;gap:14px;margin-left:auto;flex-wrap:wrap}
+  .toggles label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);cursor:pointer;user-select:none}
+  .toggles input{accent-color:#2563eb;width:14px;height:14px;margin:0}
+
+  .canvas-wrap{position:relative;overflow:hidden;border-radius:0 0 14px 14px;
+    background-image:radial-gradient(circle at 1px 1px, var(--grid) 1.2px, transparent 1.2px);
+    background-size:22px 22px;}
+  .stage{position:absolute;top:0;left:0;transform-origin:0 0;width:1560px;height:1090px}
+  .stage svg.edges{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+
+  /* ---------- table node ---------- */
+  .tbl{position:absolute;background:#fff;border:1px solid #dfe4ee;border-radius:10px;
+    box-shadow:0 4px 14px rgba(16,24,40,.06);overflow:hidden;transition:opacity .18s, box-shadow .18s, border-color .18s;cursor:pointer}
+  .tbl .hd{height:34px;display:flex;align-items:center;gap:8px;padding:0 10px 0 11px;border-bottom:1px solid #edf0f6;
+    border-left:4px solid var(--c);background:var(--cs)}
+  .tbl .tname{font-family:var(--mono);font-weight:700;font-size:12.5px;color:var(--c);letter-spacing:.01em}
+  .tbl .tcn{margin-left:auto;font-size:11px;color:var(--ink3)}
+  .tbl .note{height:38px;display:flex;align-items:center;padding:0 10px 0 15px;font-size:10.5px;line-height:15px;color:#56637a;
+    border-bottom:1px solid #f1f3f8;background:#fbfcfe;letter-spacing:.005em}
+  .tbl .row{height:20px;display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;font-family:var(--mono);font-size:10.5px;line-height:20px}
+  .tbl .row .cn{color:#2b3447;white-space:nowrap}
+  .tbl .row .ct{margin-left:auto;color:#94a0b4;font-size:9.5px;white-space:nowrap}
+  .tbl .row .badges{display:inline-flex;gap:3px;margin-left:4px}
+  .bdg{font-family:var(--sans);font-size:8px;font-weight:700;letter-spacing:.03em;padding:1px 4px;border-radius:3px;line-height:1.3}
+  .bdg.PK{background:#fef3c7;color:#92400e}
+  .bdg.FK{background:#dbeafe;color:#1d4ed8}
+  .bdg.UQ{background:#ede9fe;color:#6d28d9}
+  .bdg.AI{background:#eef2f7;color:#64748b}
+  .tbl.selected{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 6px 18px rgba(16,24,40,.10)}
+  .tbl.dim{opacity:.26}
+  .tbl.hl{box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 26%, transparent), 0 4px 16px rgba(16,24,40,.10)}
+
+  /* ---------- edges ---------- */
+  .edge{fill:none;stroke-width:1.9;transition:opacity .18s, stroke-width .18s}
+  .edge.fk{stroke:var(--blue)}
+  .edge.logical{stroke:var(--amber);stroke-dasharray:6 5}
+  .edge.poly{stroke:var(--purple);stroke-dasharray:2 4;stroke-linecap:round}
+  .edge.weak{stroke:var(--slate);stroke-dasharray:8 4 2 4}
+  .edge.dim{opacity:.07}
+  .edge.hl{stroke-width:2.6}
+  .elabel{transition:opacity .18s}
+  .elabel.dim{opacity:.12}
+  .elabel rect{fill:#fff;stroke-width:1;rx:5}
+  .elabel text{font-family:var(--mono);font-size:9.5px;text-anchor:middle;dominant-baseline:central}
+  .elabel.done{display:none}
+
+  /* ---------- detail strip ---------- */
+  .detail{border-top:1px solid var(--line);padding:14px 18px;display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:6px 26px;min-height:74px}
+  .detail .dh{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink)}
+  .detail .dc{font-size:12px;color:var(--ink3);margin-top:2px}
+  .detail .cols{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11.5px;color:var(--ink2)}
+  .detail .cols .k{display:inline-block;color:var(--ink3);font-size:10.5px;margin-right:6px;font-weight:600}
+  .detail .cols .v{font-family:var(--mono);font-size:10.5px;color:#334155}
+  .detail .rel{grid-column:2;font-size:11.5px;color:var(--ink2)}
+  .detail .rel code{font-family:var(--mono);font-size:10.5px;color:#334155;background:#f1f4f9;padding:0 4px;border-radius:3px}
+  .detail .empty{grid-column:1/-1;color:var(--ink3);font-size:12px;align-self:center}
+
+  /* ---------- analysis ---------- */
+  .analysis{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+  .analysis .card{padding:18px 20px}
+  .analysis h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .analysis h2 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .analysis ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+  .analysis li{font-size:12.5px;color:var(--ink2);padding-left:16px;position:relative;line-height:1.6}
+  .analysis li:before{content:"";position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:#94a3b8}
+  .analysis li b{color:var(--ink);font-weight:600}
+  .analysis li code{font-family:var(--mono);font-size:11px;background:#f1f4f9;padding:0 4px;border-radius:3px;color:#334155}
+  .sev{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:6px;vertical-align:1px}
+  .sev.h{background:#fee2e2;color:#b91c1c}
+  .sev.m{background:#ffedd5;color:#c2410c}
+  .sev.l{background:#e0f2fe;color:#0369a1}
+
+  .full{grid-column:1/-1}
+  table.rel-tbl{width:100%;border-collapse:collapse;font-size:12px}
+  table.rel-tbl th{text-align:left;font-weight:600;color:var(--ink3);font-size:11px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.rel-tbl td{padding:6px 8px;border-bottom:1px solid #f0f2f7;color:var(--ink2);vertical-align:top}
+  table.rel-tbl td.m{font-family:var(--mono);font-size:10.5px;color:#334155;white-space:nowrap}
+  .tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:4px;white-space:nowrap}
+  .tag.fk{background:#dbeafe;color:#1d4ed8}
+  .tag.logical{background:#fef3c7;color:#b45309}
+  .tag.poly{background:#ede9fe;color:#6d28d9}
+  .tag.weak{background:#e2e8f0;color:#475569}
+  pre.sql{margin:0;background:#0f172a;color:#dbe4f3;border-radius:10px;padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:11px;line-height:1.65}
+  pre.sql .c{color:#7c8aa5}
+  pre.sql .k{color:#7dd3fc}
+
+  .foot{margin-top:16px;color:var(--ink3);font-size:11.5px;display:flex;flex-wrap:wrap;gap:4px 16px}
+  @media (max-width:900px){ .analysis{grid-template-columns:1fr} .detail{grid-template-columns:1fr} .detail .rel{grid-column:1} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div>
+      <h1>SkillHub 数据库表关系图</h1>
+      <p>来源：<code>backend/src/main/resources/schema.sql</code>（MySQL 8 · utf8mb4）。箭头由「持有外键列的子表」指向「被引用的父表」。悬停任意表高亮其关联，点击查看该表详情。</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>9</b><span>数据表</span></div>
+      <div class="stat"><b>69</b><span>字段总数</span></div>
+      <div class="stat"><b>5</b><span>物理外键</span></div>
+      <div class="stat"><b>8</b><span>逻辑关联</span></div>
+      <div class="stat"><b>2</b><span>中心表</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="legend">
+        <span class="lg"><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#2563eb" stroke-width="2"/></svg>物理外键（FK 约束）</span>
+        <span class="lg"><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#d97706" stroke-width="2" stroke-dasharray="6 5"/></svg>逻辑关联（无 DB 约束）</span>
+        <span class="lg"><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#7c3aed" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/></svg>多态引用（target_type + target_id）</span>
+        <span class="lg"><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#64748b" stroke-width="2" stroke-dasharray="8 4 2 4"/></svg>弱引用（按 email 匹配）</span>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-fk" checked>物理外键</label>
+        <label><input type="checkbox" id="t-logical" checked>逻辑关联</label>
+        <label><input type="checkbox" id="t-poly" checked>多态 / 弱引用</label>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="wrap">
+      <div class="stage" id="stage">
+        <svg class="edges" id="edges" viewBox="0 0 1560 1090" preserveAspectRatio="none"></svg>
+        <div id="nodes"></div>
+      </div>
+    </div>
+
+    <div class="detail" id="detail">
+      <div class="empty">点击任意一张表，查看字段、索引与关联明细。</div>
+    </div>
+  </div>
+
+  <div class="analysis">
+
+    <div class="card">
+      <h2><span class="dot" style="background:#10b981"></span>设计做得好的地方</h2>
+      <ul>
+        <li><b>外键方向全部正确、主表零冗余。</b> 5 条 FK 列都落在「多」的一侧（sessions / skills / reports / announcements），users、skills 两张主表不存任何他表的 id，无循环依赖。</li>
+        <li><b>级联策略克制。</b> 只有 <code>sessions</code> 用 <code>ON DELETE CASCADE</code>（会话是附属数据，随用户清理合理）；skills / reports / announcements 都是默认 RESTRICT，避免误删用户时连带清空内容与审计记录。</li>
+        <li><b>关联表用联合主键。</b> <code>skill_uses</code>、<code>favorites</code> 都是 <code>(user_id, skill_id)</code> 主键，天然去重 + 聚簇索引直接覆盖「某用户的所有记录」；favorites 另建 <code>idx_favorites_user_time(user_id, created_at)</code> 服务「我的收藏按时间」。</li>
+        <li><b>复合索引贴着查询写。</b> <code>idx_skills_status(status, created_at)</code> 待审列表、<code>idx_skills_hot(status, use_count)</code> 热门榜、<code>idx_reports_status(status, skill_id)</code> 举报队列、<code>idx_announcements_created(created_at, id)</code> 游标翻页——最左前缀都用上了。</li>
+        <li><b>防重复举报靠唯一键。</b> <code>uk_reports_reporter_skill(reporter_id, skill_id)</code> 在数据库层挡住同一用户重复举报同一技能，不依赖应用层先查后插。</li>
+        <li><b>冗余计数器把聚合提前算好。</b> <code>use_count</code> 只在 <code>INSERT IGNORE</code> 真正新增 skill_uses 行时 +1（= 行数），<code>report_count</code> 是「待处理举报数」口径（处理时 delta 递减、下架清零），列表页免 <code>COUNT(*)</code>。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot" style="background:#ef4444"></span>风险与改进建议</h2>
+      <ul>
+        <li><span class="sev h">高</span><b>三处逻辑外键没落到 DB。</b> <code>skill_uses.user_id / skill_id</code>、<code>favorites.user_id / skill_id</code>、<code>audit_logs.admin_id</code> 都没有 FK 约束——删用户 / 删技能时若应用层漏清，就会留下孤儿行（收藏了不存在的技能）。要么补 FK（删用户为 CASCADE，审计表除外），要么保证删用户的同一事务里显式清理这几张表。</li>
+        <li><span class="sev m">中</span><b>多态引用无法被数据库校验，也没有索引。</b> <code>audit_logs(target_type, target_id)</code> 的 target_id 语义随类型变化（skill / user / announcement），既无 FK 也无复合索引；按「某对象」查操作记录会全表扫描。建议加 <code>KEY idx_audit_target(target_type, target_id)</code>。</li>
+        <li><span class="sev m">中</span><b><code>reports.handled_by</code> 无索引且无 FK。</b> 若后台要筛「我处理的举报」，需要补索引；按审计语义它不应随管理员删除而置空，但需在代码里约定好这一例外。</li>
+        <li><span class="sev m">中</span><b><code>email_codes</code> 会无限增长。</b> 注册前没有 user_id，按 <code>email</code> 关联是合理的，但没有 TTL 清理；同一 <code>email + scene</code> 可有多条，只靠 <code>created_at</code> 取最新，无唯一约束。建议定时删除 expires_at 已过或 used_at 非空的行。</li>
+        <li><span class="sev l">低</span><b>时间列统一 VARCHAR(32)。</b> 定宽 UTC ISO8601 的字典序 = 时间序，可索引排序、跨时区无歧义；代价是不能用 MySQL 日期函数做区间运算，且比对 <code>DATETIME(3)</code> 多占约 3 倍空间。前提是<b>所有写入必须严格同格式</b>，混入一条非零填充值排序就会错乱。</li>
+        <li><span class="sev l">低</span><b>大字段内联进主表。</b> <code>users.avatar_data</code>、<code>announcements.image_data</code> 用 MEDIUMTEXT 存 base64，单行可达十几 MB，<code>SELECT *</code> 会顺手把它们拉回来。查询时显式列字段，或拆到扩展表。</li>
+        <li><span class="sev l">低</span><b>计数器可能漂移。</b> 异常/手工改库后 <code>use_count</code> 与 skill_uses 行数、<code>report_count</code> 与 pending 举报数可能对不上，建议加一条定期巡检（见下方 SQL）。</li>
+      </ul>
+    </div>
+
+    <div class="card full">
+      <h2><span class="dot" style="background:#0e9f6e"></span>九张表各存什么（速查）</h2>
+      <table class="rel-tbl">
+        <thead><tr><th>表</th><th>存什么数据</th><th>关键字段</th><th>状态 / 枚举取值</th></tr></thead>
+        <tbody>
+          <tr><td class="m">users</td><td>平台注册用户账号，一人一行；被所有「谁做的」关联指向</td><td class="m">email / nickname / password_hash / role / status / avatar_data</td><td>role：user、admin　·　status：active、banned</td></tr>
+          <tr><td class="m">sessions</td><td>登录会话，一次登录一行，过期失效</td><td class="m">token（PK）/ user_id / expires_at</td><td>—</td></tr>
+          <tr><td class="m">email_codes</td><td>注册 / 登录 / 重置密码用的邮箱验证码，只存哈希</td><td class="m">email / code_hash / scene / expires_at / used_at</td><td>scene：register、login、reset</td></tr>
+          <tr><td class="m">skills</td><td>技能主体内容与审核状态，一个技能一行</td><td class="m">author_id / name / content_md / version / status / use_count</td><td>status：pending、published、rejected、taken_down、deleted</td></tr>
+          <tr><td class="m">announcements</td><td>站内公告，管理员发布、所有用户可见</td><td class="m">author_id / title / content / image_data / image_mime</td><td>—</td></tr>
+          <tr><td class="m">skill_uses</td><td>谁用过哪个技能；每人每技能仅一行，支撑 use_count</td><td class="m">(user_id, skill_id) 联合主键 / created_at</td><td>—</td></tr>
+          <tr><td class="m">favorites</td><td>谁收藏了哪个技能；每人每技能仅一行</td><td class="m">(user_id, skill_id) 联合主键 / created_at</td><td>—</td></tr>
+          <tr><td class="m">reports</td><td>用户对技能的举报及处理结果；同一人同一技能只能举报一次</td><td class="m">skill_id / reporter_id / reason / detail / status / handled_by</td><td>status：pending、resolved、dismissed　·　reason：illegal、porn、violence、fraud、copyright、other</td></tr>
+          <tr><td class="m">audit_logs</td><td>管理员操作留痕：谁、做了什么、对哪个对象</td><td class="m">admin_id / action / target_type / target_id / note</td><td>action 例：skill.approve、report.takedown、user.ban、announcement.create</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card full">
+      <h2><span class="dot" style="background:#2563eb"></span>关系明细（13 条）</h2>
+      <table class="rel-tbl">
+        <thead><tr><th>子表.列</th><th>→ 父表.列</th><th>类型</th><th>约束 / 说明</th></tr></thead>
+        <tbody>
+          <tr><td class="m">sessions.user_id</td><td class="m">users.id</td><td><span class="tag fk">物理外键</span></td><td>fk_sessions_user，ON DELETE CASCADE</td></tr>
+          <tr><td class="m">skills.author_id</td><td class="m">users.id</td><td><span class="tag fk">物理外键</span></td><td>fk_skills_author，默认 RESTRICT</td></tr>
+          <tr><td class="m">reports.skill_id</td><td class="m">skills.id</td><td><span class="tag fk">物理外键</span></td><td>fk_reports_skill</td></tr>
+          <tr><td class="m">reports.reporter_id</td><td class="m">users.id</td><td><span class="tag fk">物理外键</span></td><td>fk_reports_reporter；并参与 uk_reports_reporter_skill</td></tr>
+          <tr><td class="m">announcements.author_id</td><td class="m">users.id</td><td><span class="tag fk">物理外键</span></td><td>fk_announcements_author</td></tr>
+          <tr><td class="m">skill_uses.user_id</td><td class="m">users.id</td><td><span class="tag logical">逻辑关联</span></td><td>联合主键之一，无 FK 约束</td></tr>
+          <tr><td class="m">skill_uses.skill_id</td><td class="m">skills.id</td><td><span class="tag logical">逻辑关联</span></td><td>联合主键之一，idx_skill_uses_skill 辅助</td></tr>
+          <tr><td class="m">favorites.user_id</td><td class="m">users.id</td><td><span class="tag logical">逻辑关联</span></td><td>联合主键之一；idx_favorites_user_time 按时间取</td></tr>
+          <tr><td class="m">favorites.skill_id</td><td class="m">skills.id</td><td><span class="tag logical">逻辑关联</span></td><td>联合主键之一，idx_favorites_skill 辅助</td></tr>
+          <tr><td class="m">audit_logs.admin_id</td><td class="m">users.id</td><td><span class="tag logical">逻辑关联</span></td><td>操作人；idx_audit_admin 已建，但审计不应随用户删除</td></tr>
+          <tr><td class="m">reports.handled_by</td><td class="m">users.id</td><td><span class="tag logical">逻辑关联</span></td><td>可为 NULL（未处理）；无索引</td></tr>
+          <tr><td class="m">audit_logs.target_id</td><td class="m">skills / users / announcements</td><td><span class="tag poly">多态引用</span></td><td>语义由 target_type 决定，无 FK、无复合索引</td></tr>
+          <tr><td class="m">email_codes.email</td><td class="m">users.email</td><td><span class="tag weak">弱引用</span></td><td>按邮箱字符串匹配（验证码发生在注册前），无 FK</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card full">
+      <h2><span class="dot" style="background:#7c3aed"></span>建议的巡检 SQL（定位孤儿行与计数器漂移）</h2>
+<pre class="sql"><span class="c">-- 1) 逻辑外键的孤儿行排查（应全部返回 0）</span>
+<span class="k">SELECT</span> 'skill_uses→users'  AS chk, <span class="k">COUNT</span>(*) <span class="k">FROM</span> skill_uses x <span class="k">LEFT JOIN</span> users  u <span class="k">ON</span> u.id = x.user_id  <span class="k">WHERE</span> u.id <span class="k">IS NULL</span>
+<span class="k">UNION ALL SELECT</span> 'skill_uses→skills', <span class="k">COUNT</span>(*) <span class="k">FROM</span> skill_uses x <span class="k">LEFT JOIN</span> skills s <span class="k">ON</span> s.id = x.skill_id <span class="k">WHERE</span> s.id <span class="k">IS NULL</span>
+<span class="k">UNION ALL SELECT</span> 'favorites→users',  <span class="k">COUNT</span>(*) <span class="k">FROM</span> favorites  x <span class="k">LEFT JOIN</span> users  u <span class="k">ON</span> u.id = x.user_id  <span class="k">WHERE</span> u.id <span class="k">IS NULL</span>
+<span class="k">UNION ALL SELECT</span> 'favorites→skills', <span class="k">COUNT</span>(*) <span class="k">FROM</span> favorites  x <span class="k">LEFT JOIN</span> skills s <span class="k">ON</span> s.id = x.skill_id <span class="k">WHERE</span> s.id <span class="k">IS NULL</span>
+<span class="k">UNION ALL SELECT</span> 'audit_logs→users', <span class="k">COUNT</span>(*) <span class="k">FROM</span> audit_logs x <span class="k">LEFT JOIN</span> users  u <span class="k">ON</span> u.id = x.admin_id  <span class="k">WHERE</span> u.id <span class="k">IS NULL</span>;
+
+<span class="c">-- 2) use_count 应与 skill_uses 行数完全一致（use_count 在 INSERT IGNORE 新增时 +1）</span>
+<span class="k">SELECT</span> s.id, s.use_count, <span class="k">COUNT</span>(x.user_id) <span class="k">AS</span> actual
+<span class="k">FROM</span> skills s <span class="k">LEFT JOIN</span> skill_uses x <span class="k">ON</span> x.skill_id = s.id
+<span class="k">GROUP BY</span> s.id <span class="k">HAVING</span> s.use_count &lt;&gt; actual;
+
+<span class="c">-- 3) report_count 是「待处理举报数」口径：与 status='pending' 的举报数核对</span>
+<span class="k">SELECT</span> s.id, s.report_count, <span class="k">COUNT</span>(r.id) <span class="k">AS</span> pending
+<span class="k">FROM</span> skills s <span class="k">LEFT JOIN</span> reports r <span class="k">ON</span> r.skill_id = s.id <span class="k">AND</span> r.status = 'pending'
+<span class="k">GROUP BY</span> s.id <span class="k">HAVING</span> s.report_count &lt;&gt; pending;
+
+<span class="c">-- 4) 过期/已用的验证码应定时清理（阈值按实际 TTL 调整）</span>
+<span class="k">DELETE FROM</span> email_codes <span class="k">WHERE</span> used_at <span class="k">IS NOT NULL OR</span> expires_at &lt; DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%s.000Z');
+
+<span class="c">-- 5) 建议补齐的索引</span>
+<span class="k">ALTER TABLE</span> audit_logs <span class="k">ADD KEY</span> idx_audit_target (target_type, target_id);
+<span class="k">ALTER TABLE</span> reports    <span class="k">ADD KEY</span> idx_reports_handler (handled_by);</pre>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>表结构以 schema.sql 为准（含幂等 ALTER 补列语句）</span>
+    <span>· 时间列统一 VARCHAR(32) 存 UTC ISO8601</span>
+    <span>· 只读分析，未修改任何数据库或代码</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var HDR = 34, NOTE_H = 38, ROW = 20, PADB = 8;
+
+  var CATS = {
+    identity: { label: '身份与会话', color: '#3b6ef6', soft: '#f2f6ff' },
+    content:  { label: '内容',       color: '#0e9f6e', soft: '#eefaf5' },
+    engage:   { label: '互动与治理', color: '#d97706', soft: '#fff8ed' },
+    audit:    { label: '审计',       color: '#7c3aed', soft: '#f6f2ff' }
+  };
+
+  // cols: [name, type, badges?]
+  var TABLES = {
+    users: {
+      cn: '用户', cat: 'identity', x: 420, y: 150, w: 316,
+      desc: '注册用户账号：邮箱、昵称、密码哈希、角色、账号状态、登录失败锁定与头像。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['email', 'varchar(120)', 'UQ'], ['nickname', 'varchar(40)', 'UQ'],
+        ['password_hash', 'varchar(255)', ''], ['avatar_color', 'varchar(16)', ''], ['role', 'varchar(16)', ''],
+        ['status', 'varchar(16)', ''], ['contactable', 'tinyint(1)', ''], ['failed_attempts', 'int', ''],
+        ['locked_until', 'varchar(32)', ''], ['nickname_updated_at', 'varchar(32)', ''],
+        ['avatar_data', 'mediumtext', ''], ['avatar_updated_at', 'varchar(32)', ''], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'uk_users_email (email)', 'uk_users_nickname (nickname)', 'idx_users_status (status)'],
+      note: '身份中心表。任何"谁做的"都指回这里；password_hash 可空以兼容第三方登录。'
+    },
+    sessions: {
+      cn: '会话', cat: 'identity', x: 60, y: 110, w: 280,
+      desc: '登录会话令牌：一个 token 一行，带过期时间；用户被删时级联清除。',
+      cols: [
+        ['token', 'varchar(64)', 'PK'], ['user_id', 'BIGINT', 'FK'], ['created_at', 'varchar(32)', ''], ['expires_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (token)', 'idx_sessions_user (user_id)', 'idx_sessions_expires (expires_at)'],
+      note: '登录会话。唯一一条 ON DELETE CASCADE 外键：用户删除，会话随之失效。'
+    },
+    email_codes: {
+      cn: '邮箱验证码', cat: 'identity', x: 60, y: 390, w: 280,
+      desc: '邮箱验证码（存哈希），scene 分 register / login / reset，一次性使用。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['email', 'varchar(120)', ''], ['code_hash', 'varchar(64)', ''], ['scene', 'varchar(16)', ''],
+        ['attempts', 'int', ''], ['expires_at', 'varchar(32)', ''], ['used_at', 'varchar(32)', ''], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'idx_email_codes_lookup (email, scene, created_at)'],
+      note: '验证码在注册前产生，无 user_id，只能按 email 弱关联 users.email；无 TTL 清理，需定时删。'
+    },
+    skills: {
+      cn: '技能', cat: 'content', x: 1140, y: 180, w: 330,
+      desc: '技能主体：Markdown 正文、版本、审核状态、驳回/下架原因与热度计数。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['author_id', 'BIGINT', 'FK'], ['name', 'varchar(40)', ''], ['description', 'varchar(200)', ''],
+        ['content_md', 'mediumtext', ''], ['version', 'varchar(20)', ''], ['status', 'varchar(16)', ''],
+        ['reject_reason', 'varchar(300)', ''], ['takedown_reason', 'varchar(300)', ''], ['use_count', 'int', ''],
+        ['report_count', 'int', ''], ['created_at', 'varchar(32)', ''], ['updated_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'idx_skills_status (status, created_at)', 'idx_skills_author (author_id, status)', 'idx_skills_hot (status, use_count)'],
+      note: '内容中心表。use_count / report_count 是冗余计数器；content_md 与两个 reason 支撑审核流。'
+    },
+    announcements: {
+      cn: '公告', cat: 'content', x: 810, y: 24, w: 290,
+      desc: '站内公告：标题、正文，可选 base64 配图（image_data / mime）。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['author_id', 'BIGINT', 'FK'], ['title', 'varchar(60)', ''], ['content', 'varchar(2000)', ''],
+        ['created_at', 'varchar(32)', ''], ['image_data', 'mediumtext', ''], ['image_mime', 'varchar(32)', ''], ['image_updated_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'idx_announcements_created (created_at, id)'],
+      note: '管理员发布、全体可见。配图 base64 内联在 image_data，后三列由幂等 ALTER 补齐。'
+    },
+    skill_uses: {
+      cn: '使用记录', cat: 'engage', x: 760, y: 650, w: 280,
+      desc: '使用记录：谁用过哪个技能，每人每技能一行，支撑 use_count。',
+      cols: [
+        ['user_id', 'BIGINT', 'PK FK'], ['skill_id', 'BIGINT', 'PK FK'], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (user_id, skill_id)', 'idx_skill_uses_skill (skill_id)'],
+      note: '联合主键天然去重（INSERT IGNORE）。两列都是逻辑外键，没有 DB 级 FK 约束。'
+    },
+    favorites: {
+      cn: '收藏', cat: 'engage', x: 760, y: 830, w: 280,
+      desc: '收藏夹：谁收藏了哪个技能，每人每技能一行，按收藏时间展示。',
+      cols: [
+        ['user_id', 'BIGINT', 'PK FK'], ['skill_id', 'BIGINT', 'PK FK'], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (user_id, skill_id)', 'idx_favorites_user_time (user_id, created_at)', 'idx_favorites_skill (skill_id)'],
+      note: '与 skill_uses 同构；额外建 (user_id, created_at) 支撑"我的收藏按时间"。两列均为逻辑外键。'
+    },
+    reports: {
+      cn: '举报', cat: 'engage', x: 1180, y: 600, w: 300,
+      desc: '用户举报：举报人、原因、说明与处理状态；同一人同一技能只能举报一次。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['skill_id', 'BIGINT', 'FK'], ['reporter_id', 'BIGINT', 'FK UQ'], ['reason', 'varchar(16)', ''],
+        ['detail', 'varchar(500)', ''], ['status', 'varchar(16)', ''], ['handled_by', 'BIGINT', ''],
+        ['handled_at', 'varchar(32)', ''], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'uk_reports_reporter_skill (reporter_id, skill_id)', 'idx_reports_status (status, skill_id)', 'idx_reports_skill (skill_id)'],
+      note: '同时引用 skills 与 users 两处；uk 防同一用户重复举报同一技能；handled_by 逻辑关联 users、可为 NULL 且无索引。'
+    },
+    audit_logs: {
+      cn: '审计日志', cat: 'audit', x: 420, y: 850, w: 290,
+      desc: '管理员操作留痕：操作人、动作名、对象类型与对象 id。',
+      cols: [
+        ['id', 'BIGINT', 'PK AI'], ['admin_id', 'BIGINT', ''], ['action', 'varchar(40)', ''], ['target_type', 'varchar(16)', ''],
+        ['target_id', 'BIGINT', ''], ['note', 'varchar(300)', ''], ['created_at', 'varchar(32)', '']
+      ],
+      idx: ['PRIMARY (id)', 'idx_audit_created (created_at)', 'idx_audit_admin (admin_id)'],
+      note: '管理操作留痕。admin_id 逻辑关联 users；target_id 是多态引用，语义由 target_type 决定（skill / user / announcement）。'
+    }
+  };
+
+  var EDGES = [
+    { from: 'sessions',      fc: 'user_id',     to: 'users',  tc: 'id',    type: 'fk'      },
+    { from: 'skills',        fc: 'author_id',   to: 'users',  tc: 'id',    type: 'fk' },
+    { from: 'reports',       fc: 'skill_id',    to: 'skills', tc: 'id',    type: 'fk' },
+    { from: 'reports',       fc: 'reporter_id', to: 'users',  tc: 'id',    type: 'fk' },
+    { from: 'announcements', fc: 'author_id',   to: 'users',  tc: 'id',    type: 'fk' },
+    { from: 'skill_uses',    fc: 'user_id',     to: 'users',  tc: 'id',    type: 'logical' },
+    { from: 'skill_uses',    fc: 'skill_id',    to: 'skills', tc: 'id',    type: 'logical' },
+    { from: 'favorites',     fc: 'user_id',     to: 'users',  tc: 'id',    type: 'logical' },
+    { from: 'favorites',     fc: 'skill_id',    to: 'skills', tc: 'id',    type: 'logical' },
+    { from: 'audit_logs',    fc: 'admin_id',    to: 'users',  tc: 'id',    type: 'logical' },
+    { from: 'reports',       fc: 'handled_by',  to: 'users',  tc: 'id',    type: 'logical' },
+    { from: 'audit_logs',    fc: 'target_id',   to: 'skills', tc: 'id',    type: 'poly',   tag: '多态' },
+    { from: 'email_codes',   fc: 'email',       to: 'users',  tc: 'email', type: 'weak' }
+  ];
+
+  var STAGE_W = 1560, STAGE_H = 1090;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var stage = document.getElementById('stage');
+  var wrap = document.getElementById('wrap');
+  var svg = document.getElementById('edges');
+  var nodesEl = document.getElementById('nodes');
+  var detail = document.getElementById('detail');
+
+  function colIndex(t, name) {
+    for (var i = 0; i < t.cols.length; i++) if (t.cols[i][0] === name) return i;
+    return 0;
+  }
+  function rowCenterY(t, name) {
+    return t.y + HDR + NOTE_H + colIndex(t, name) * ROW + ROW / 2;
+  }
+
+  // 1) 计算尺寸与中心
+  Object.keys(TABLES).forEach(function (k) {
+    var t = TABLES[k];
+    t.key = k;
+    t.h = HDR + NOTE_H + t.cols.length * ROW + PADB;
+    t.cx = t.x + t.w / 2;
+    t.cy = t.y + t.h / 2;
+  });
+
+  // 2) 渲染节点
+  Object.keys(TABLES).forEach(function (k) {
+    var t = TABLES[k], cat = CATS[t.cat];
+    var el = document.createElement('div');
+    el.className = 'tbl';
+    el.dataset.id = k;
+    el.style.left = t.x + 'px';
+    el.style.top = t.y + 'px';
+    el.style.width = t.w + 'px';
+    el.style.setProperty('--c', cat.color);
+    el.style.setProperty('--cs', cat.soft);
+
+    var html = '<div class="hd"><span class="tname">' + k + '</span><span class="tcn">' + t.cn + '</span></div>' +
+               '<div class="note">' + t.desc + '</div>';
+    t.cols.forEach(function (c) {
+      var badges = '';
+      if (c[2]) {
+        badges = '<span class="badges">' + c[2].split(' ').map(function (b) {
+          return '<span class="bdg ' + b + '">' + b + '</span>';
+        }).join('') + '</span>';
+      }
+      html += '<div class="row"><span class="cn">' + c[0] + '</span>' + badges +
+              '<span class="ct">' + c[1] + '</span></div>';
+    });
+    el.innerHTML = html;
+    nodesEl.appendChild(el);
+  });
+
+  // 3) 计算每条边的锚点（先定侧，再按组均匀分散）
+  function pickSide(a, b) {
+    var dx = b.cx - a.cx, dy = b.cy - a.cy;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+    return dy > 0 ? 'bottom' : 'top';
+  }
+  function baseAnchor(t, side, col) {
+    if (side === 'left' || side === 'right') {
+      return { x: side === 'right' ? t.x + t.w : t.x, y: rowCenterY(t, col), side: side };
+    }
+    return { x: t.cx, y: side === 'bottom' ? t.y + t.h : t.y, side: side };
+  }
+
+  EDGES.forEach(function (e, i) {
+    e.id = 'e' + i;
+    var a = TABLES[e.from], b = TABLES[e.to];
+    var sf = pickSide(a, b), st = pickSide(b, a);
+    e.p1 = baseAnchor(a, sf, e.fc);
+    e.p2 = baseAnchor(b, st, e.tc);
+    e.label = e.fc + (e.tag ? ' · ' + e.tag : '');
+  });
+
+  // 分组：同表同侧同轴的锚点按另一端坐标排序并分散
+  function spread(sideKey, arr, axis) {
+    arr.sort(function (m, n) { return m.other - n.other; });
+    var step = 15, n = arr.length;
+    arr.forEach(function (it, i) {
+      it.pt[axis] += (i - (n - 1) / 2) * step;
+    });
+  }
+  var groups = {};
+  EDGES.forEach(function (e) {
+    var k1 = e.from + '|' + e.p1.side, k2 = e.to + '|' + e.p2.side;
+    (groups[k1] = groups[k1] || []).push({ pt: e.p1, other: e.p2.y * 1000 + e.p2.x, e: e });
+    (groups[k2] = groups[k2] || []).push({ pt: e.p2, other: e.p1.y * 1000 + e.p1.x, e: e });
+  });
+  Object.keys(groups).forEach(function (k) {
+    var horiz = /right|left$/.test(k.split('|')[1]);
+    spread(k, groups[k], horiz ? 'y' : 'x');
+  });
+
+  // 4) 绘制边
+  var markerColors = { fk: '#2563eb', logical: '#d97706', poly: '#7c3aed', weak: '#64748b' };
+  var defs = document.createElementNS(SVGNS, 'defs');
+  Object.keys(markerColors).forEach(function (type) {
+    var m = document.createElementNS(SVGNS, 'marker');
+    m.setAttribute('id', 'arw-' + type);
+    m.setAttribute('viewBox', '0 0 10 10');
+    m.setAttribute('refX', '9'); m.setAttribute('refY', '5');
+    m.setAttribute('markerWidth', '7'); m.setAttribute('markerHeight', '7');
+    m.setAttribute('orient', 'auto');
+    var p = document.createElementNS(SVGNS, 'path');
+    p.setAttribute('d', 'M0,1.2 L9,5 L0,8.8 Z');
+    p.setAttribute('fill', markerColors[type]);
+    m.appendChild(p); defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  function dirv(side) {
+    return side === 'right' ? [1, 0] : side === 'left' ? [-1, 0] : side === 'bottom' ? [0, 1] : [0, -1];
+  }
+
+  EDGES.forEach(function (e) {
+    var p1 = e.p1, p2 = e.p2;
+    var dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    var c = Math.max(46, Math.min(120, dist * 0.36));
+    var d1 = dirv(p1.side), d2 = dirv(p2.side);
+    var c1 = { x: p1.x + d1[0] * c, y: p1.y + d1[1] * c };
+    var c2 = { x: p2.x + d2[0] * c, y: p2.y + d2[1] * c };
+    var d = 'M ' + p1.x + ' ' + p1.y + ' C ' + c1.x + ' ' + c1.y + ', ' + c2.x + ' ' + c2.y + ', ' + p2.x + ' ' + p2.y;
+
+    var path = document.createElementNS(SVGNS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'edge ' + e.type);
+    path.setAttribute('marker-end', 'url(#arw-' + e.type + ')');
+    path.dataset.edge = e.id;
+    svg.appendChild(path);
+    e.el = path;
+
+    // 起点小圆点
+    var dot = document.createElementNS(SVGNS, 'circle');
+    dot.setAttribute('cx', p1.x); dot.setAttribute('cy', p1.y); dot.setAttribute('r', '3.2');
+    dot.setAttribute('fill', '#fff');
+    dot.setAttribute('stroke', markerColors[e.type]); dot.setAttribute('stroke-width', '1.8');
+    dot.setAttribute('class', 'edot');
+    dot.dataset.edge = e.id;
+    svg.appendChild(dot);
+    e.dot = dot;
+
+    // 中点标签
+    var mx = (p1.x + 3 * c1.x + 3 * c2.x + p2.x) / 8;
+    var my = (p1.y + 3 * c1.y + 3 * c2.y + p2.y) / 8;
+    var tw = e.label.length * 5.9 + 14;
+    var g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'elabel');
+    g.dataset.edge = e.id;
+    var r = document.createElementNS(SVGNS, 'rect');
+    r.setAttribute('x', mx - tw / 2); r.setAttribute('y', my - 8);
+    r.setAttribute('width', tw); r.setAttribute('height', 16);
+    r.setAttribute('stroke', markerColors[e.type]); r.setAttribute('stroke-opacity', '.38');
+    r.setAttribute('fill-opacity', '.94');
+    var tx = document.createElementNS(SVGNS, 'text');
+    tx.setAttribute('x', mx); tx.setAttribute('y', my + 0.5);
+    tx.setAttribute('fill', markerColors[e.type]);
+    tx.textContent = e.label;
+    g.appendChild(r); g.appendChild(tx);
+    svg.appendChild(g);
+    e.lbl = g;
+  });
+
+  // 5) 交互：悬停高亮 / 点击详情
+  var selectedId = null;
+  var allNodes = Array.prototype.slice.call(nodesEl.children);
+
+  function neighborsOf(id) {
+    var set = {};
+    EDGES.forEach(function (e) {
+      if (e.from === id) set[e.to] = 1;
+      if (e.to === id) set[e.from] = 1;
+    });
+    return set;
+  }
+
+  function setHighlight(id) {
+    var nbrs = id ? neighborsOf(id) : null;
+    allNodes.forEach(function (n) {
+      var nid = n.dataset.id;
+      var on = !id || nid === id || nbrs[nid];
+      n.classList.toggle('dim', !on);
+      n.classList.toggle('hl', !!id && nid !== id && !!nbrs[nid]);
+    });
+    EDGES.forEach(function (e) {
+      var on = !id || e.from === id || e.to === id;
+      e.el.classList.toggle('dim', !on);
+      e.el.classList.toggle('hl', !!id && on);
+      e.dot.style.opacity = on ? '1' : '.08';
+      e.lbl.classList.toggle('dim', !on);
+    });
+  }
+
+  function edgeVisible(e) {
+    var fkOn = document.getElementById('t-fk').checked;
+    var logicalOn = document.getElementById('t-logical').checked;
+    var polyOn = document.getElementById('t-poly').checked;
+    if (e.type === 'fk') return fkOn;
+    if (e.type === 'logical') return logicalOn;
+    return polyOn; // poly + weak
+  }
+  function applyFilters() {
+    EDGES.forEach(function (e) {
+      var v = edgeVisible(e);
+      e.el.style.display = v ? '' : 'none';
+      e.dot.style.display = v ? '' : 'none';
+      e.lbl.style.display = v ? '' : 'none';
+    });
+  }
+  ['t-fk', 't-logical', 't-poly'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', applyFilters);
+  });
+
+  function renderDetail(id) {
+    var t = TABLES[id], cat = CATS[t.cat];
+    var pk = t.cols.filter(function (c) { return c[2] && c[2].indexOf('PK') >= 0; }).map(function (c) { return c[0]; });
+    var fkCols = t.cols.filter(function (c) { return c[2] && c[2].indexOf('FK') >= 0; }).map(function (c) { return c[0]; });
+    var uq = t.cols.filter(function (c) { return c[2] && c[2].indexOf('UQ') >= 0; }).map(function (c) { return c[0]; });
+    var outRel = EDGES.filter(function (e) { return e.from === id; });
+    var inRel = EDGES.filter(function (e) { return e.to === id; });
+
+    function relItem(e, dir) {
+      var col = dir === 'out' ? e.fc : e.tc;
+      var other = dir === 'out' ? e.to : e.from;
+      var kind = e.type === 'fk' ? '物理FK' : e.type === 'logical' ? '逻辑' : e.type === 'poly' ? '多态' : '弱引用';
+      return '<code>' + col + '</code> ' + (dir === 'out' ? '→ ' : '← ') + other + ' <span style="color:#94a3b8">(' + kind + ')</span>';
+    }
+
+    var html = '';
+    html += '<div><div class="dh" style="color:' + cat.color + '">' + id + '</div>' +
+            '<div class="dc">' + t.cn + ' · ' + cat.label + ' · ' + t.cols.length + ' 列</div>' +
+            '<div class="dc" style="margin-top:6px;color:#64748b">' + t.note + '</div></div>';
+    html += '<div>';
+    html += '<div class="cols">' +
+            (pk.length ? '<span><span class="k">PK</span><span class="v">' + pk.join(', ') + '</span></span>' : '') +
+            (uq.length ? '<span><span class="k">UQ</span><span class="v">' + uq.join(', ') + '</span></span>' : '') +
+            (fkCols.length ? '<span><span class="k">FK</span><span class="v">' + fkCols.join(', ') + '</span></span>' : '') +
+            '</div>';
+    html += '<div class="cols" style="margin-top:6px"><span><span class="k">索引</span><span class="v">' + t.idx.join(' ｜ ') + '</span></span></div>';
+    html += '</div>';
+    html += '<div class="rel"><span class="k" style="color:#8a93a6;font-size:11px">引用出去</span> ' +
+            (outRel.length ? outRel.map(function (e) { return relItem(e, 'out'); }).join('　') : '<span style="color:#94a3b8">无</span>') +
+            '　｜　<span class="k" style="color:#8a93a6;font-size:11px">被引用</span> ' +
+            (inRel.length ? inRel.map(function (e) { return relItem(e, 'in'); }).join('　') : '<span style="color:#94a3b8">无</span>') +
+            '</div>';
+    detail.innerHTML = html;
+  }
+
+  allNodes.forEach(function (n) {
+    n.addEventListener('mouseenter', function () { setHighlight(n.dataset.id); });
+    n.addEventListener('mouseleave', function () { setHighlight(selectedId); });
+    n.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      selectedId = n.dataset.id;
+      allNodes.forEach(function (x) { x.classList.toggle('selected', x.dataset.id === selectedId); });
+      renderDetail(selectedId);
+      setHighlight(selectedId);
+    });
+  });
+  document.addEventListener('click', function () {
+    if (selectedId) {
+      selectedId = null;
+      allNodes.forEach(function (x) { x.classList.remove('selected'); });
+      setHighlight(null);
+    }
+  });
+
+  // 6) 自适应缩放
+  function fit() {
+    var avail = wrap.clientWidth - 4;
+    var s = Math.min(1, avail / STAGE_W);
+    stage.style.transform = 'scale(' + s + ')';
+    wrap.style.height = Math.ceil(STAGE_H * s) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  applyFilters();
+  // 默认展示 users 详情
+  selectedId = 'users';
+  allNodes.forEach(function (x) { x.classList.toggle('selected', x.dataset.id === 'users'); });
+  renderDetail('users');
+})();
+</script>
+</body>
+</html>

@@ -55,7 +55,7 @@ public class AuthService {
         }
         existing.ifPresent(row -> {
             if ("banned".equals(row.status())) {
-                throw ApiException.forbidden("ACCOUNT_BANNED", "账号已被封禁");
+                throw ApiException.accountBanned();
             }
         });
 
@@ -116,7 +116,7 @@ public class AuthService {
         Users.Row user = users.findByEmail(email)
                 .orElseThrow(() -> ApiException.notFound("ACCOUNT_NOT_FOUND", "该邮箱还没有账号，请先注册"));
         if ("banned".equals(user.status())) {
-            throw ApiException.forbidden("ACCOUNT_BANNED", "账号已被封禁");
+            throw ApiException.accountBanned();
         }
         EmailCodes.Row row = requireCode(email, "login", code);
         codes.markUsed(row.id(), Times.now());
@@ -129,7 +129,7 @@ public class AuthService {
         Users.Row user = users.findByEmail(email)
                 .orElseThrow(() -> ApiException.unauthorized("邮箱或密码不正确"));
         if ("banned".equals(user.status())) {
-            throw ApiException.forbidden("ACCOUNT_BANNED", "账号已被封禁");
+            throw ApiException.accountBanned();
         }
         if (user.lockedUntil() != null && user.lockedUntil().compareTo(Times.now()) > 0) {
             throw ApiException.locked("ACCOUNT_LOCKED", "密码错误次数过多，账号已临时锁定",
@@ -180,7 +180,7 @@ public class AuthService {
         Users.Row user = users.findByEmail(email)
                 .orElseThrow(() -> ApiException.notFound("ACCOUNT_NOT_FOUND", "该邮箱还没有账号，请先注册"));
         if ("banned".equals(user.status())) {
-            throw ApiException.forbidden("ACCOUNT_BANNED", "账号已被封禁");
+            throw ApiException.accountBanned();
         }
         EmailCodes.Row row = requireCode(email, "reset", code);
         codes.markUsed(row.id(), Times.now());

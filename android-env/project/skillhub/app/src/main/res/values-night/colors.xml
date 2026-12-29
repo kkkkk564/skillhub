@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色窗口资源：只负责首帧窗口背景 / 状态栏 / 系统控件，代码 View 走 C 色板 -->
+<resources>
+    <color name="bg">#0F1216</color>
+    <color name="card">#191D24</color>
+    <color name="text">#F2F4F8</color>
+    <color name="text2">#A7AFBC</color>
+    <color name="text3">#7E8794</color>
+    <color name="line">#252B34</color>
+    <color name="soft">#222731</color>
+    <color name="brand_primary">#655CE8</color>
+    <color name="brand_primary_dark">#ABA4F6</color>
+    <color name="brand_soft">#272C50</color>
+    <color name="danger">#FF6B61</color>
+    <color name="warn">#FFB224</color>
+    <color name="ok">#3FDB7A</color>
+    <color name="white">#FFFFFF</color>
+</resources>

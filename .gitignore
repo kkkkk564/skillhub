@@ -19,17 +19,30 @@ captures/
 .externalNativeBuild/
 .cxx/
 
+# ---------- 可写后端构建目录（backend/target 被锁时的副本） ----------
+backend-build/
+
 # ---------- 本机环境（1.1GB，不入库） ----------
 android-env/gradle-home/
 android-env/gradle-8.14.3/
 android-env/dist/
 android-env/logs/
 android-env/user-home/
+android-env/android-user-home/
 
 # ---------- 本机配置 ----------
 local.properties
+keystore.properties
 *.keystore
 *.jks
+prod.env
+deploy/
+
+# ---------- 本地测试 / 明文账号 ----------
+test-output/
+ui-design-runs/
+/style.json
+本地账号密码.txt
 
 # ---------- 系统 / 临时 ----------
 .DS_Store

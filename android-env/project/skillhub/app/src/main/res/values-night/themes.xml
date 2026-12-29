@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.1.1 修复：夜间样式包必须写全所有项。
+         资源按配置选择「整个 style bag」，夜间包不会逐项继承白天包；
+         之前这里只写 2 项，statusBarColor/navigationBarColor 等全部回退成
+         Material3 默认值 → 深色下状态栏变紫、导航栏发白。 -->
+    <style name="Theme.SkillHub" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/brand_primary</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorHint">@color/text3</item>
+        <item name="android:colorControlActivated">@color/brand_primary</item>
+        <item name="android:colorAccent">@color/brand_primary</item>
+        <item name="colorControlNormal">@color/text3</item>
+    </style>
+</resources>

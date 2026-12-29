@@ -287,16 +287,16 @@ class NavPill(c: Context) : FrameLayout(c) {
     private val argb = ArgbEvaluator()
 
     private val glass = GlassLayer(ctx, Glass.navTint, 29f, Glass.navShadow, Glass.navRim)
-    // 磨砂浅底上白胶囊会隐形：选中改靛蓝浅胶囊 + 靛蓝图标文字
+    // 深色方案 B：近白胶囊 + 深墨字；浅色仍走 primarySoft / primaryInk，观感不变
     private val selPill = View(ctx).apply {
-        background = roundBg(C.primarySoft, 25)
+        background = roundBg(C.navPill, 25)
     }
     private val row = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
     }
 
-    private val inactiveIcon = C.text2
-    private val inactiveText = C.text2
+    private val inactiveIcon = C.navInactive
+    private val inactiveText = C.navInactive
 
     init {
         // 外扩 36dp 画接触阴影，视觉本体仍是 180×58、底部 20dp
@@ -314,7 +314,7 @@ class NavPill(c: Context) : FrameLayout(c) {
 
     private fun buildCells() {
         for ((i, item) in items.withIndex()) {
-            val col = if (i == active) C.primary else inactiveIcon
+            val col = if (i == active) C.navPillInk else inactiveIcon
             val cell = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -323,7 +323,7 @@ class NavPill(c: Context) : FrameLayout(c) {
             val icon = IconView(ctx, item.second, 22, col)
             val label = TextView(ctx).apply {
                 text = item.first
-                setTextColor(if (i == active) C.primaryDark else inactiveText)
+                setTextColor(if (i == active) C.navPillLabel else inactiveText)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 setTypeface(typeface, Typeface.BOLD)
                 includeFontPadding = false
@@ -376,14 +376,18 @@ class NavPill(c: Context) : FrameLayout(c) {
     }
 
     private fun layoutSel(animate: Boolean) {
-        val target = (dp(48) + active * dp(90)).toFloat()
+        // 相对偏移定位：leftMargin 已对应 active=0 的位置，translationX 只承担 tab 间距。
+        // 不要用绝对 x —— 主题切换重建时 post{} 会在布局前执行，绝对 x 赋值会折算成
+        // 永久 translationX，布局后再叠加 leftMargin，导致胶囊整体右移一个边距。
+        val target = (active * dp(90)).toFloat()
         if (animate && !Motion.reduced(ctx)) {
-            selPill.animate().x(target).setDuration(320).setInterpolator(Motion.spring)
+            selPill.animate().translationX(target).setDuration(320).setInterpolator(Motion.spring)
                 .withEndAction { selPill.scaleX = 1f; selPill.scaleY = 1f }.start()
             selPill.scaleX = 1.08f; selPill.scaleY = 0.92f
             selPill.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(Motion.smooth).start()
         } else {
-            selPill.x = target
+            selPill.animate().cancel()
+            selPill.translationX = target
         }
     }
 
@@ -392,8 +396,8 @@ class NavPill(c: Context) : FrameLayout(c) {
         colorAnimator?.cancel()
         val startI = IntArray(icons.size) { icons[it].tint }
         val startL = IntArray(labels.size) { labels[it].currentTextColor }
-        val endI = IntArray(icons.size) { if (it == target) C.primary else inactiveIcon }
-        val endL = IntArray(labels.size) { if (it == target) C.primaryDark else inactiveText }
+        val endI = IntArray(icons.size) { if (it == target) C.navPillInk else inactiveIcon }
+        val endL = IntArray(labels.size) { if (it == target) C.navPillLabel else inactiveText }
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 200L
             interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)

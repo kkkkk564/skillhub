@@ -2,7 +2,7 @@
 
 md 技能共享平台的 API 服务。Java 17 + Spring Boot 3.2.5 + MySQL 8（JdbcTemplate 原生 SQL，无 ORM）。
 
-Android 端请看 **[docs/API.md](docs/API.md)**（35 个接口 / 30 个业务路径、错误码表、DTO 字段、客户端流程）。
+Android 端请看 **[docs/API.md](docs/API.md)**（38 个接口 / 32 个业务路径、错误码表、DTO 字段、客户端流程）。
 
 ---
 
@@ -88,9 +88,10 @@ $env:SEED_ENABLED="true"
 | `CODE_MAX_ATTEMPTS` | `5` | 验证码最多试错次数 |
 | `PASSWORD_MAX_FAILS` | `5` | 密码连续错误锁定阈值 |
 | `PASSWORD_LOCK_MINUTES` | `15` | 锁定时长 |
-| `NICKNAME_COOLDOWN_DAYS` | `30` | 昵称改名冷却 |
+| `NICKNAME_COOLDOWN_DAYS` | `30` | 昵称改名冷却（管理员不受限） |
 | `TRUSTED_AUTHOR_THRESHOLD` | `3` | 信任作者阈值（已上架技能数） |
 | `CODE_PEPPER` | `skillhub-dev-pepper` | 验证码哈希用盐，**生产必须改** |
+| `DOWNLOAD_DIR` | `static` | APK 等安装包目录，映射到 `GET /download/**`（空值不注册；生产为 `/opt/skillhub/static`） |
 
 **生产部署务必**：`DEV_MODE=false`、`SEED_ENABLED=false`、自定义 `CODE_PEPPER`、配置 SMTP、`CORS_ORIGINS` 收敛到实际域名。
 
@@ -148,7 +149,7 @@ SEED_ENABLED=true CODE_INTERVAL_SECONDS=1 CODE_DAILY_LIMIT=3 \
 python scripts/audit_full.py http://127.0.0.1:8011
 ```
 
-当前基线：**91 项全绿**（35 个接口 / 30 个业务路径 + `/health`、33 个错误码、8 组枚举、8 个 DTO）。注意 `CODE_INTERVAL_SECONDS=1` 与 `CODE_DAILY_LIMIT=3` 只在测试实例上这么调小，生产请用默认值。
+当前基线：**91 项全绿**（35 个接口 / 30 个业务路径 + `/health`、33 个错误码、8 组枚举、8 个 DTO）。2.2.0 新增公告接口与 `Announcement` DTO 后需重跑确认新基线。注意 `CODE_INTERVAL_SECONDS=1` 与 `CODE_DAILY_LIMIT=3` 只在测试实例上这么调小，生产请用默认值。
 
 PowerShell 下中文输出乱码时先：
 

@@ -50,6 +50,7 @@ data class Me(
     val nicknameUpdatedAt: String? = null,
     val canRenameAt: String? = null,
     val avatarUrl: String? = null,
+    val contactable: Boolean = true,
 ) {
     val isAdmin get() = role == "admin"
 
@@ -66,6 +67,7 @@ data class Me(
             nicknameUpdatedAt = j.sOrNull("nicknameUpdatedAt"),
             canRenameAt = j.sOrNull("canRenameAt"),
             avatarUrl = j.sOrNull("avatarUrl"),
+            contactable = if (j.has("contactable")) j.b("contactable") else true,
         )
     }
 }
@@ -106,6 +108,7 @@ data class SkillDetail(
     val rejectReason: String? = null,
     val takedownReason: String? = null,
     val authorId: String = "",
+    val authorContactable: Boolean = false,
 ) {
     companion object {
         fun from(j: JSONObject) = SkillDetail(
@@ -114,6 +117,7 @@ data class SkillDetail(
             rejectReason = j.sOrNull("rejectReason"),
             takedownReason = j.sOrNull("takedownReason"),
             authorId = j.sOrNull("authorId") ?: User.from(j.obj("author")).id,
+            authorContactable = j.b("authorContactable"),
         )
     }
 }
@@ -170,7 +174,66 @@ data class ReportItem(
     }
 }
 
+/** 人员管理 / 举报作者风控用。列表接口没有 banThreshold/canBan，详情接口才有。 */
+data class AdminUser(
+    val id: String = "",
+    val email: String = "",
+    val nickname: String = "",
+    val avatarColor: String = "#5B8DEF",
+    val role: String = "user",
+    val status: String = "active",
+    val hasPassword: Boolean = false,
+    val createdAt: String = "",
+    val skillCount: Int = 0,
+    val resolvedReportCount: Int = 0,
+    val pendingReportCount: Int = 0,
+    val banThreshold: Int = 3,
+    val canBan: Boolean = false,
+) {
+    val isAdmin get() = role == "admin"
+    val isBanned get() = status == "banned"
+
+    companion object {
+        fun from(j: JSONObject) = AdminUser(
+            id = j.s("id"),
+            email = j.s("email"),
+            nickname = j.s("nickname"),
+            avatarColor = j.s("avatarColor").ifEmpty { "#5B8DEF" },
+            role = j.s("role").ifEmpty { "user" },
+            status = j.s("status").ifEmpty { "active" },
+            hasPassword = j.b("hasPassword"),
+            createdAt = j.s("createdAt"),
+            skillCount = j.i("skillCount"),
+            resolvedReportCount = j.i("resolvedReportCount"),
+            pendingReportCount = j.i("pendingReportCount"),
+            banThreshold = j.i("banThreshold").let { if (it <= 0) 3 else it },
+            canBan = j.b("canBan"),
+        )
+    }
+}
+
 data class Paged<T>(val items: List<T>, val total: Int, val page: Int, val hasMore: Boolean)
+
+/** 发现页公告：所有人可读，只有管理员能发；imageUrl 为可选的配图地址。 */
+data class Announcement(
+    val id: String = "",
+    val title: String = "",
+    val content: String = "",
+    val authorNickname: String = "",
+    val createdAt: String = "",
+    val imageUrl: String? = null,
+) {
+    companion object {
+        fun from(j: JSONObject) = Announcement(
+            id = j.s("id"),
+            title = j.s("title"),
+            content = j.s("content"),
+            authorNickname = j.s("authorNickname"),
+            createdAt = j.s("createdAt"),
+            imageUrl = j.sOrNull("imageUrl"),
+        )
+    }
+}
 
 enum class Enums(val cn: String) {
     // 技能状态

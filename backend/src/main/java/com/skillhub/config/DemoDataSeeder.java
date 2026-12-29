@@ -106,7 +106,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                         - 末尾用中文列出你改动的主要原因
                         """, "1.1.0", "pending", now);
 
-        log.info("[seed] 演示数据已写入：{} 个技能；管理员 {} / {}", 4, ADMIN_EMAIL, ADMIN_PASSWORD);
+        log.info("[seed] 演示数据已写入：{} 个技能；管理员 {}（密码见交接文档，登录后请立即修改）", 4, ADMIN_EMAIL);
     }
 
     private void seed(long authorId, String name, String description,

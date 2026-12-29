@@ -105,6 +105,13 @@ public class AdminController {
         return adminService.listUsers(page, pageSize);
     }
 
+    /** 用户资料弹窗：含举报统计、封禁阈值和 canBan。 */
+    @GetMapping("/users/{id}")
+    public Dtos.AdminUserDetail user(@PathVariable long id, @Auth CurrentUser me) {
+        requireAdmin(me);
+        return adminService.getUser(id, me);
+    }
+
     /** 封禁 / 解封：{"action":"ban","reason":"..."} 或 {"action":"unban"}。 */
     @PostMapping("/users/{id}/status")
     public Dtos.AdminUser setUserStatus(@PathVariable long id, @Auth CurrentUser me,

@@ -39,7 +39,7 @@ fun View.dropdownMenu(items: Array<out CharSequence>, onPick: (Int) -> Unit) {
             setColor(C.card)
             // 不要阴影：PopupWindow 的阴影按矩形窗口轮廓投影，圆角外面会出现方块灰影，
             // 改用一根极淡的描边把边界勾出来
-            setStroke(d(1f).coerceAtLeast(1), 0xFFE2E5EB.toInt())
+            setStroke(d(1f).coerceAtLeast(1), C.hairline)
         }
         setPadding(d(20f), d(10f), d(20f), d(10f))
         elevation = 0f

@@ -45,7 +45,7 @@ class AvatarServiceTest {
         jdbc.update("DELETE FROM skills");
         jdbc.update("DELETE FROM users");
         jdbc.update("INSERT INTO users (id, email, nickname, created_at) VALUES (1, 'a@b.c', '作者', '2026-01-01T00:00:00.000Z')");
-        AppProperties props = new AppProperties(true, 7, 5, 60, 10, 5, 5, 15, 30, 3, "pepper", "*",
+        AppProperties props = new AppProperties(true, 7, 5, 60, 10, 5, 5, 15, 30, 3, "pepper", "*", "",
                 new AppProperties.Smtp("localhost", 25, "", "", "", false),
                 new AppProperties.Seed(false));
         service = new UserService(new Users(jdbc), new Skills(jdbc), new Assembler(props), props);

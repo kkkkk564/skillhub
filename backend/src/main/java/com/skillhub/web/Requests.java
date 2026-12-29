@@ -69,6 +69,10 @@ public final class Requests {
             @Pattern(regexp = NICKNAME_REGEX, message = NICKNAME_MESSAGE) String nickname) {
     }
 
+    /** 允许联系开关；缺字段由服务层返回 400。 */
+    public record Contactable(Boolean enabled) {
+    }
+
     /** 头像上传：base64 的 JPEG/PNG；空/非法/超大小由服务层返回 400。 */
     public record UpdateAvatar(String imageBase64) {
     }
@@ -105,5 +109,14 @@ public final class Requests {
             @NotBlank(message = "action 不能为空")
             @Pattern(regexp = "ban|unban", message = "action 只能是 ban/unban") String action,
             @Size(max = 200, message = "原因最多 200 字") String reason) {
+    }
+
+    /** 公告：标题 1-60 字、正文 1-1000 字；空白由服务层 trim 后二次校验。图片可选（base64）。 */
+    public record AnnouncementWrite(
+            @NotBlank(message = "标题不能为空")
+            @Size(max = 60, message = "标题最多 60 字") String title,
+            @NotBlank(message = "公告内容不能为空")
+            @Size(max = 1000, message = "公告内容最多 1000 字") String content,
+            @Size(max = 900_000, message = "配图不能超过 660KB") String imageBase64) {
     }
 }

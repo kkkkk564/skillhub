@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.skillhub.app.md.Md
 import com.skillhub.app.net.Api
 import com.skillhub.app.net.ApiException
+import com.skillhub.app.net.AdminUser
 import com.skillhub.app.net.ReportItem
 import com.skillhub.app.net.Skill
 import com.skillhub.app.net.SkillDetail
@@ -47,6 +48,7 @@ class AdminDetailActivity : BaseActivity() {
     private var reportSkillId: String? = null
     private var skill: Skill? = null
     private var reports: List<ReportItem> = emptyList()
+    private var author: AdminUser? = null
 
     private lateinit var content: LinearLayout
     private lateinit var actionBar: LinearLayout
@@ -85,19 +87,31 @@ class AdminDetailActivity : BaseActivity() {
 
     private fun load() {
         loading.show(true)
+        author = null
         lifecycleScope.launch {
             try {
                 if (reportSkillId != null) {
                     val j = Api.get("/admin/reports/$reportSkillId")
                     val sj = j.obj("skill")
-                    skill = if (sj != null) Skill.from(sj) else null
+                    val d = if (sj != null) SkillDetail.from(sj) else null
+                    skill = d?.skill
                     reports = j.arr("reports").objs().map { ReportItem.from(it) }
-                    render()
+                    // 作者风控：用作者 id 取举报统计和 canBan，服务端判权限。
+                    val authorId = d?.authorId ?: ""
+                    if (authorId.isNotBlank()) {
+                        try {
+                            author = AdminUser.from(Api.get("/admin/users/$authorId"))
+                        } catch (_: Throwable) {
+                            // 风控卡取不到就隐藏，不影响举报处理主流程
+                        }
+                    }
+                    // 举报详情接口同样返回 contentMd；用完整 detail 渲染正文，
+                    // 不能只解析 Skill，否则只能看到标题、看不到被举报内容。
+                    render(d)
                 } else {
                     val d = SkillDetail.from(Api.get("/admin/skills/$skillId"))
                     skill = d.skill
-                    render()
-                    renderBody(d)
+                    render(d)
                 }
             } catch (e: Throwable) {
                 onApiError(e)
@@ -107,7 +121,7 @@ class AdminDetailActivity : BaseActivity() {
         }
     }
 
-    private fun render() {
+    private fun render(detail: SkillDetail? = null) {
         val s = skill ?: return
         content.removeAllViews()
 
@@ -131,6 +145,9 @@ class AdminDetailActivity : BaseActivity() {
         meta.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         meta.addView(tv("${s.useCount} 次使用", 12f, C.text3))
         content.addView(meta)
+
+        // 先展示被举报技能的正文，再列举报记录；举报入口也要能直接审阅内容。
+        if (detail != null) renderBody(detail)
 
         if (reports.isNotEmpty()) {
             val card = LinearLayout(this).apply {
@@ -169,6 +186,8 @@ class AdminDetailActivity : BaseActivity() {
             content.addView(card)
         }
 
+        if (reportSkillId != null) renderAuthorRisk(author)
+
         buildActions(s)
     }
 
@@ -196,6 +215,114 @@ class AdminDetailActivity : BaseActivity() {
             }
             card.addView(Md.render(this, d.contentMd))
             content.addView(card)
+        }
+    }
+
+    /**
+     * 作者风控卡：举报成立数按不同技能去重；达到阈值且服务端 canBan=true 才出现封禁按钮。
+     * 未达阈值只展示进度，避免管理员在证据不足时误封。
+     */
+    private fun renderAuthorRisk(u: AdminUser?) {
+        if (u == null) return
+        // 管理员账号不能封，自己也不能封；这类情况不展示风控卡，避免误解。
+        if (u.isAdmin || u.id == Session.me?.id) return
+
+        val count = u.resolvedReportCount
+        val threshold = if (u.banThreshold > 0) u.banThreshold else 3
+        // 举报详情里的快捷封禁必须满 3 次；人员管理里的人工封禁不受这个门槛限制。
+        val eligible = u.canBan && !u.isBanned && count >= threshold
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundBg(
+                if (eligible) C.dangerSoft else C.warnSoft, 18,
+                1, if (eligible) C.danger else C.warn,
+            )
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(14) }
+        }
+
+        val head = hrow()
+        head.addView(tv("作者风控", 14.5f, C.text, bold = true))
+        head.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        head.addView(badge(
+            "举报成立 $count 次",
+            if (eligible) C.dangerInk else C.warnInk,
+            if (eligible) C.dangerSoft else C.warnSoft,
+        ))
+        card.addView(head)
+
+        val body = tv("", 12.5f, C.text2).apply {
+            setLineSpacing(dp(4).toFloat(), 1f)
+            layoutParams = lp(-1, -2).also { it.topMargin = dp(9) }
+        }
+
+        if (u.isBanned) {
+            body.text = "该用户已被封禁，无法登录和发布内容。可在「人员管理」中解封。"
+            card.addView(body)
+            content.addView(card)
+            return
+        }
+
+        if (eligible) {
+            body.text = "作者已有 $count 个技能因举报被下架，达到封禁条件。封禁后该用户将无法登录和发布内容。"
+            card.addView(body)
+
+            val btn = tv("封禁用户", 14f, C.white, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = roundBg(C.danger, 14)
+                isClickable = true
+                setOnClickListener {
+                    askReason("封禁原因", "封禁") { reason -> banAuthor(u.id, reason) }
+                }
+                pressable(scale = 0.96f, ink = com.skillhub.app.ui.Ink.onDark, radiusDp = 14f)
+            }
+            card.addView(btn, lp(-1, dp(44)).also { it.topMargin = dp(12) })
+        } else {
+            body.text = "作者已有 $count 个技能因举报被下架，再成立 ${(threshold - count).coerceAtLeast(1)} 次即可封禁。"
+            card.addView(body)
+
+            val track = hrow().apply {
+                layoutParams = lp(-1, dp(6)).also { it.topMargin = dp(12) }
+            }
+            for (i in 0 until threshold) {
+                track.addView(View(this).apply {
+                    background = roundBg(if (i < count) C.warn else C.warnSoft, 3)
+                }, LinearLayout.LayoutParams(0, dp(6), 1f))
+                if (i < threshold - 1) {
+                    track.addView(View(this).apply { layoutParams = lp(dp(6), 1) })
+                }
+            }
+            card.addView(track)
+            card.addView(tv("还差 ${(threshold - count).coerceAtLeast(1)} 次", 12f, C.warnInk, bold = true).also {
+                it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(8) }
+            })
+            card.addView(tv("满 $threshold 次后此处会出现「封禁用户」按钮", 11.5f, C.text3).also {
+                it.layoutParams = lp(-1, -2).also { p -> p.topMargin = dp(8) }
+            })
+        }
+        content.addView(card)
+    }
+
+    private fun banAuthor(userId: String, reason: String) {
+        loading.show(true)
+        lifecycleScope.launch {
+            try {
+                Api.post(
+                    "/admin/users/$userId/status",
+                    JSONObject().put("action", "ban").put("reason", reason),
+                )
+                toast("已封禁")
+                Session.markDirty()
+                loading.show(false)
+                load()
+            } catch (e: ApiException) {
+                loading.show(false)
+                onApiError(e)
+            } catch (e: Throwable) {
+                loading.show(false)
+                onApiError(e)
+            }
         }
     }
 

@@ -14,11 +14,12 @@ public class Users {
     public record Row(long id, String email, String nickname, String passwordHash, String avatarColor,
                       String role, String status, int failedAttempts, String lockedUntil,
                       String nicknameUpdatedAt, String createdAt,
-                      boolean hasAvatar, String avatarUpdatedAt) {
+                      boolean hasAvatar, String avatarUpdatedAt, boolean contactable) {
     }
 
     public record AdminRow(long id, String email, String nickname, String avatarColor, String role,
-                           String status, String passwordHash, String createdAt, long skillCount) {
+                           String status, String passwordHash, String createdAt, long skillCount,
+                           long resolvedReportCount, long pendingReportCount) {
     }
 
     private static final RowMapper<Row> MAPPER = (rs, i) -> new Row(
@@ -34,13 +35,14 @@ public class Users {
             rs.getString("nickname_updated_at"),
             rs.getString("created_at"),
             rs.getBoolean("has_avatar"),
-            rs.getString("avatar_updated_at"));
+            rs.getString("avatar_updated_at"),
+            rs.getBoolean("contactable"));
 
     /** 显式列 + 计算标记：base64 大字段只走 findAvatarData，不拖进常用查询。 */
     private static final String SELECT = """
             SELECT id, email, nickname, password_hash, avatar_color, role, status,
                    failed_attempts, locked_until, nickname_updated_at, created_at,
-                   avatar_updated_at, (avatar_data IS NOT NULL) AS has_avatar
+                   avatar_updated_at, contactable, (avatar_data IS NOT NULL) AS has_avatar
             FROM users
             """;
 
@@ -53,13 +55,23 @@ public class Users {
             rs.getString("status"),
             rs.getString("password_hash"),
             rs.getString("created_at"),
-            rs.getLong("skill_count"));
+            rs.getLong("skill_count"),
+            rs.getLong("resolved_report_count"),
+            rs.getLong("pending_report_count"));
 
     private static final String ADMIN_SELECT = """
             SELECT u.id, u.email, u.nickname, u.avatar_color, u.role, u.status,
                    u.password_hash, u.created_at,
                    (SELECT COUNT(*) FROM skills s WHERE s.author_id = u.id AND s.status = 'published')
-                       AS skill_count
+                       AS skill_count,
+                   (SELECT COUNT(DISTINCT r.skill_id) FROM reports r
+                    JOIN skills rs ON rs.id = r.skill_id
+                    WHERE rs.author_id = u.id AND r.status = 'resolved')
+                       AS resolved_report_count,
+                   (SELECT COUNT(*) FROM reports r
+                    JOIN skills rs ON rs.id = r.skill_id
+                    WHERE rs.author_id = u.id AND r.status = 'pending')
+                       AS pending_report_count
             FROM users u
             """;
 
@@ -114,6 +126,11 @@ public class Users {
 
     public void updateStatus(long id, String status) {
         jdbc.update("UPDATE users SET status = ? WHERE id = ?", status, id);
+    }
+
+    /** 作者是否允许其他登录用户查看邮箱；只影响联系入口，不影响账号状态。 */
+    public void updateContactable(long id, boolean contactable) {
+        jdbc.update("UPDATE users SET contactable = ? WHERE id = ?", contactable, id);
     }
 
     public void setRole(long id, String role) {

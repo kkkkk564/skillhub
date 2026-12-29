@@ -13,6 +13,8 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class AuthInterceptor implements HandlerInterceptor {
 
     public static final String USER_ATTR = "skillhub.currentUser";
+    /** 携带的 token 仍有效，但对应账号已被封禁。 */
+    public static final String BANNED_ATTR = "skillhub.bannedToken";
 
     private final TokenService tokens;
 
@@ -27,7 +29,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         String token = bearerToken(request);
         if (token != null) {
-            tokens.resolve(token).ifPresent(user -> request.setAttribute(USER_ATTR, user));
+            var user = tokens.resolve(token);
+            if (user.isPresent()) {
+                request.setAttribute(USER_ATTR, user.get());
+            } else if (tokens.isBanned(token)) {
+                request.setAttribute(BANNED_ATTR, Boolean.TRUE);
+            }
         }
         return true;
     }
